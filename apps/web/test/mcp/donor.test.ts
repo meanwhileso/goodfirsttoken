@@ -251,18 +251,18 @@ describe('start_session and set_interests', () => {
     expect(update(unnamed).message).toContain('This one is older and sent no version.');
     for (const result of [unnamed, older]) {
       expect(textOf(result)).toContain(update(result).message);
-      for (const command of Object.values(update(result).commands).flat()) {
-        expect(update(result).message).toContain(`\`${command}\``);
-      }
+      expect(update(result).commands).toEqual({
+        claudeCode: ['claude plugin marketplace update goodfirsttoken', 'claude plugin update goodfirsttoken@goodfirsttoken'],
+        npxSkills: ['npx skills update'],
+        npxSkillsGlobal: ['npx skills update -g'],
+      });
     }
     for (const said of [
       'Tell the donor before you claim anything.',
-      'claude plugin marketplace update goodfirsttoken',
-      'claude plugin update goodfirsttoken@goodfirsttoken',
-      'npx skills update',
-      'then restart Claude Code',
-      'npx skills update -g',
+      'run `claude plugin marketplace update goodfirsttoken`, then `claude plugin update goodfirsttoken@goodfirsttoken`, then restart Claude Code.',
+      'run `npx skills update` in the folder they were added in, or `npx skills update -g` for global ones.',
       'Then start a new session.',
+      'Go on with this one only when the donor says to.',
     ]) {
       expect(update(unnamed).message).toContain(said);
     }
