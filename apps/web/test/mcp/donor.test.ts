@@ -1,4 +1,4 @@
-import { tools, type ProjectSettingsInput, type PrRef, type ProjectStatus, type TaggedIssue } from '@goodfirsttoken/core';
+import { tools, type ProjectSettingsInput, type PrRef, type ProjectStatus, type SkillUpdate, type TaggedIssue } from '@goodfirsttoken/core';
 import type { GitHubFake } from '@goodfirsttoken/github-fake';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -243,16 +243,28 @@ describe('start_session and set_interests', () => {
     const unnamed = await call(agent, 'start_session', { agent: 'claude-code', budget: { kind: 'until_limit' } });
     const older = await call(agent, 'start_session', { agent: 'codex', budget: { kind: 'until_limit' }, skillVersion: '0.0.1' });
 
-    expect(unnamed.structuredContent?.skillUpdate).toEqual({ latest, yours: null });
-    expect(older.structuredContent?.skillUpdate).toEqual({ latest, yours: '0.0.1' });
+    expect(unnamed.structuredContent?.skillUpdate).toMatchObject({ latest, yours: null });
+    expect(older.structuredContent?.skillUpdate).toMatchObject({ latest, yours: '0.0.1' });
     expect(textOf(older)).toContain(`A newer Good First Token skill is out: ${latest}. This one is 0.0.1.`);
+    // Claude Code hands its agent only the structured result, so the whole notice has to be there.
+    const update = (result: typeof older) => result.structuredContent?.skillUpdate as SkillUpdate;
+    expect(update(unnamed).message).toContain('This one is older and sent no version.');
+    for (const result of [unnamed, older]) {
+      expect(textOf(result)).toContain(update(result).message);
+      for (const command of Object.values(update(result).commands).flat()) {
+        expect(update(result).message).toContain(`\`${command}\``);
+      }
+    }
     for (const said of [
       'Tell the donor before you claim anything.',
       'claude plugin marketplace update goodfirsttoken',
       'claude plugin update goodfirsttoken@goodfirsttoken',
       'npx skills update',
+      'then restart Claude Code',
+      'npx skills update -g',
+      'Then start a new session.',
     ]) {
-      expect(textOf(unnamed)).toContain(said);
+      expect(update(unnamed).message).toContain(said);
     }
   });
 

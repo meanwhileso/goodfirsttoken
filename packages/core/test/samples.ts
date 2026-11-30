@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 import type { ProjectSettingsInput, Tools } from '../src/index';
+import { skillUpdate } from '../src/index';
 
 // One valid output for every tool, with text each rendering must include.
 
@@ -174,7 +175,7 @@ export const samples: Samples = {
       stoppedWakes: [stoppedWake],
       wakes: [stoppedWake],
       followThrough,
-      skillUpdate: { latest: '0.6.10', yours: '0.6.5' },
+      skillUpdate: skillUpdate('0.6.10', '0.6.5'),
     },
     mentions: [
       'Stalled PRs (1). Each has an open follow-up no run sorted for 24 hours. Tell the donor, and take these first:',
