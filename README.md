@@ -71,6 +71,7 @@ Or add the MCP server and the skills yourself:
 | Harness | Add the MCP server | Get the skills |
 |---|---|---|
 | Claude Code | `/plugin marketplace add meanwhileso/goodfirsttoken`, then `/plugin install goodfirsttoken@goodfirsttoken`. Or the server alone: `claude mcp add --transport http goodfirsttoken https://goodfirsttoken.org/mcp` | The plugin carries them |
+| ChatGPT Desktop | Install or update goodfirsttoken from the meanwhileso/goodfirsttoken marketplace in Plugins. Restart the app and open a new chat. If the tools are missing, choose Add custom MCP server, enter https://goodfirsttoken.org/mcp, and select OAuth with dynamic client registration. Create the plugin, install it, and finish sign-in. Select it with @ in a new chat. | The marketplace plugin carries them |
 | Codex | `codex mcp add goodfirsttoken --url https://goodfirsttoken.org/mcp`, then `codex mcp login goodfirsttoken` | `npx skills add meanwhileso/goodfirsttoken` |
 | OpenCode | Add `"goodfirsttoken": {"type": "remote", "url": "https://goodfirsttoken.org/mcp"}` under `"mcp"` in `opencode.json` | `npx skills add meanwhileso/goodfirsttoken` |
 | Cursor | Add `"goodfirsttoken": {"url": "https://goodfirsttoken.org/mcp"}` under `"mcpServers"` in `~/.cursor/mcp.json` | `npx skills add meanwhileso/goodfirsttoken` |

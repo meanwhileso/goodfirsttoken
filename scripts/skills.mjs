@@ -10,8 +10,8 @@
 // version of the skill's plugin:
 //   skills/goodfirsttoken-<name>/SKILL.md          for npx skills add
 //   plugins/<plugin>/skills/<name>/SKILL.md        for the Claude Code plugin
-// The build also writes each plugin's .claude-plugin/plugin.json and the
-// marketplace in .claude-plugin/marketplace.json.
+// The build also writes the plugin manifests, the donor plugin's portable
+// mcp.json, and the marketplace in .claude-plugin/marketplace.json.
 //
 // The check also compares each plugin folder with a base commit, origin/main
 // unless --base or SKILLS_BASE_REF names another. When anything in the folder
@@ -238,19 +238,28 @@ export async function build(root, { mcpUrl = PRODUCTION_MCP_URL } = {}) {
 
   for (const [name, plugin] of Object.entries(PLUGINS)) {
     const { version, description } = settings[name];
+    const identity = { name, version, description, author: OWNER, repository: REPOSITORY, license: 'MIT' };
+    const dir = `plugins/${name}`;
+    if (plugin.mcpServer) {
+      files.set(`${dir}/plugin.json`, json({
+        $schema: 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json',
+        ...identity,
+      }));
+      files.set(`${dir}/mcp.json`, json({
+        $schema: 'https://agent-plugins.org/schemas/1.0.0/mcp.schema.json',
+        // Desktop discovers OAuth from the server's 401 challenge. Its
+        // November 2026 runtime drops servers with an extensions field.
+        mcpServers: { [PREFIX]: { type: 'streamable-http', url: mcpUrl } },
+      }));
+    }
     const manifest = {
-      name,
-      version,
-      description,
-      author: OWNER,
-      repository: REPOSITORY,
-      license: 'MIT',
+      ...identity,
       ...(plugin.dependencies && { dependencies: plugin.dependencies }),
       ...(plugin.mcpServer && {
         mcpServers: { [PREFIX]: { type: 'http', url: `\${${MCP_URL_VARIABLE}:-${mcpUrl}}` } },
       }),
     };
-    files.set(`plugins/${name}/.claude-plugin/plugin.json`, json(manifest));
+    files.set(`${dir}/.claude-plugin/plugin.json`, json(manifest));
   }
 
   files.set(
