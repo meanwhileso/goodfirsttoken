@@ -483,7 +483,7 @@ export function requestMarkdown(origin: string, page: RequestPage): string {
   return doc([
     '# Request a repo',
     'Name a repo you want your agent to work on. Good First Token reads its docs.',
-    page.notice !== null && `${page.notice.text}${page.notice.ok ? ` ${link('Your requests', `${origin}/me`)}` : ''}`,
+    page.notice !== null && `${page.notice.text}${page.notice.ok ? ` ${link('your requests', `${origin}/me`)}` : ''}`,
     `Check a repo at ${code(`${origin}/request?repo=owner/repo`)}. A request records nothing until a signed-in person sends it.`,
     view.state === 'refused' && view.words,
     view.state === 'not_eligible' && `${view.repo}: ${view.reason}`,

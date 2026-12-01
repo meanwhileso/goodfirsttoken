@@ -29,6 +29,17 @@ export const NOT_LISTED_WORDS =
   'Not listed on Good First Token yet. Good First Token reads its docs. It can be listed when its docs welcome AI help, or when its maintainers register it.';
 const INVALID = 'Type a repo as owner/repo, or paste its GitHub link.';
 
+/**
+ * Whether an error means GitHub didn't answer: GitHub's own error, or a
+ * network failure or timeout on the way to it, which fetch throws as a
+ * TypeError or a DOMException. The page shows GITHUB_SILENT for each, and
+ * never the error itself.
+ */
+function gitHubDidntAnswer(error: unknown): error is Error {
+  if (error instanceof GitHubError || error instanceof TypeError) return true;
+  return error instanceof DOMException && (error.name === 'TimeoutError' || error.name === 'AbortError');
+}
+
 /** What the page shows under the form for the repo typed. */
 export type RequestView =
   /** Nothing typed: the form alone. */
@@ -107,7 +118,7 @@ export async function loadRequestPage(request: Request, search: RequestSearch): 
     const { status } = look;
     return { page: { ...base, view: { ...look, words: status === 'not_listed' ? NOT_LISTED_WORDS : REQUEST_STATUS_WORDS[status] } }, setCookies };
   } catch (error) {
-    if (!(error instanceof GitHubError)) throw error;
+    if (!gitHubDidntAnswer(error)) throw error;
     console.error(`/request didn't read ${named}: ${error.message}`);
     return { page: { ...base, view: { state: 'refused', words: GITHUB_SILENT } }, setCookies };
   }
@@ -165,11 +176,11 @@ export async function answerRequestForm(request: Request): Promise<Response> {
     const said = withdraw
       ? `Withdrew your request for ${answer.repo}.`
       : answer.requested
-        ? `Requested ${answer.repo}. ${answer.message}`
+        ? `Requested ${answer.repo}. ${answer.status === 'not_listed' ? NOT_LISTED_WORDS : answer.message}`
         : `${answer.repo}: ${answer.message}`;
     return await backWithRequestNotice(signedIn, answer.repo, said, true, setCookies);
   } catch (error) {
-    if (!(error instanceof GitHubError)) throw error;
+    if (!gitHubDidntAnswer(error)) throw error;
     console.error(`/request didn't answer a form: ${error.message}`);
     return backWithRequestNotice(signedIn, typed, GITHUB_SILENT, false, setCookies);
   }

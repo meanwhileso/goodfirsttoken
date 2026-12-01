@@ -72,6 +72,16 @@ async function project(repo: string, paused = false): Promise<void> {
   if (paused) await setProjectStatus(env.DB, repo, { status: 'paused', reason: null, changedBy: MAINTAINER.githubId }, Date.now());
 }
 
+/** GitHub's API out of reach from here on: each call to it throws the failure, as fetch does when the network fails or times out. */
+function unreachableGitHub(failure: Error): void {
+  const reach = github.fetch;
+  const api = env.GH_API_URL || 'https://api.github.com';
+  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = input instanceof Request ? input.url : String(input);
+    return url.startsWith(api) ? Promise.reject(failure) : reach(input, init);
+  });
+}
+
 const query = (repo: string) => `/request?repo=${encodeURIComponent(repo)}`;
 
 /** The text of a page's HTML, with the markup gone, so a sentence can be matched. */
@@ -108,9 +118,11 @@ describe('GET /request, signed in', () => {
   test("a repo that isn't owner/repo or a GitHub link says how to type one", async () => {
     const browser = await priya();
 
-    const page = words(await (await browser.fetch(query('not a repo'))).text());
+    const html = await (await browser.fetch(query('not a repo'))).text();
 
-    expect(page).toContain('Type a repo as owner/repo, or paste its GitHub link.');
+    expect(words(html)).toContain('Type a repo as owner/repo, or paste its GitHub link.');
+    expect(html).toMatch(/<input[^>]*aria-invalid="true"[^>]*aria-describedby="request-error"/);
+    expect(html).toMatch(/<p[^>]*id="request-error"[^>]*>Type a repo as owner\/repo/);
   });
 
   test('a repo with no project shows its facts and the request button, and a GET records nothing', async () => {
@@ -183,6 +195,21 @@ describe('GET /request, signed in', () => {
     expect(page).toContain("GitHub didn't answer. Try again in a minute.");
     expect(await rows()).toEqual([]);
   });
+
+  test("a network failure or timeout on the way to GitHub reads as try again in a minute, and leaks nothing", async () => {
+    const browser = await priya();
+    for (const failure of [new TypeError('Network connection lost.'), new DOMException('The operation timed out.', 'TimeoutError')]) {
+      unreachableGitHub(failure);
+
+      const response = await browser.fetch(query(NOTES));
+      const page = words(await response.text());
+
+      expect(response.status).toBe(200);
+      expect(page).toContain("GitHub didn't answer. Try again in a minute.");
+      expect(page).not.toContain(failure.message);
+    }
+    expect(await rows()).toEqual([]);
+  });
 });
 
 describe('POST /request', () => {
@@ -192,11 +219,23 @@ describe('POST /request', () => {
     const answer = await browser.post('/request', { repo: NOTES, action: 'request' });
     const page = await followed(browser, answer);
 
-    expect(page).toContain(`Requested ${NOTES}.`);
-    expect(page).toContain('your requests');
+    expect(page).toContain(
+      `Requested ${NOTES}. Not listed on Good First Token yet. Good First Token reads its docs. It can be listed when its docs welcome AI help, or when its maintainers register it. your requests`,
+    );
     expect(page).toMatch(/You asked for it on [A-Z][a-z]{2} \d{1,2}\./);
     expect(page).toContain('Withdraw');
     expect((await rows()).map((row) => row.repo)).toEqual([NOTES]);
+  });
+
+  test("a network failure on the way to GitHub sends the person back with try again in a minute, and records nothing", async () => {
+    const browser = await priya();
+    unreachableGitHub(new TypeError('Network connection lost.'));
+
+    const page = await followed(browser, await browser.post('/request', { repo: NOTES, action: 'request' }));
+
+    expect(page).toContain("GitHub didn't answer. Try again in a minute.");
+    expect(page).not.toContain('Network connection lost.');
+    expect(await rows()).toEqual([]);
   });
 
   test('asking again records nothing more', async () => {

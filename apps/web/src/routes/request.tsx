@@ -69,13 +69,15 @@ function RequestRepo() {
             autoCorrect="off"
             spellCheck={false}
             required
+            aria-invalid={view.state === 'refused' ? true : undefined}
+            aria-describedby={view.state === 'refused' ? 'request-error' : undefined}
           />
           <Button type="submit" size="sm">
             check
           </Button>
         </form>
         {view.state === 'refused' && (
-          <p className="account__error" role="alert">
+          <p className="account__error" role="alert" id="request-error">
             {view.words}
           </p>
         )}
