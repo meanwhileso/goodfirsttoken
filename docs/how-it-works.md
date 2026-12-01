@@ -2454,11 +2454,14 @@ token or other donor's ever does their work.
 - The skill sends its own version as `skillVersion`, its plugin's version,
   which the build writes into it. When it is older than the donor plugin's
   version this server was built with, or missing, as from skills before
-  the field, the answer has `skillUpdate`, with the latest version and the
-  skill's own, and its text tells the agent to tell the donor before it
-  claims anything, with the commands to update in Claude Code and with
-  `npx skills`. So a donor hears of an update before any work, not from a
-  refused submit after it. It is a notice, not a refusal: the session
+  the field, the answer has `skillUpdate`, with the latest version, the
+  skill's own, the `commands` to update in Claude Code and with
+  `npx skills`, and a `message`. The message tells the agent to tell the
+  donor before it claims anything, names each command, says to restart
+  Claude Code after its update, and is the answer's text for the notice.
+  Claude Code hands its agent the structured result and leaves out the
+  text, so the whole notice is in the result. So a donor hears of an
+  update before any work. It is a notice, not a refusal: the session
   starts either way.
 - The unfinished claims are the donor's claims working or paused now, from
   any session: the paused ones first, then the rest, newest first. The

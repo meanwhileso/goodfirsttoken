@@ -71,3 +71,52 @@ export function budgetLeft(
       return { spent: false, issuesLeft: null, endsAt: null };
   }
 }
+
+/** A skill's version, its plugin's, like 0.6.7. */
+export const skillVersionSchema = z.string().regex(/^\d+\.\d+\.\d+$/, 'must be a version like 0.6.7');
+
+/**
+ * What start_session tells an agent on an older skill. The whole notice is
+ * in the structured result, since Claude Code hands its agent that result
+ * and leaves out the text.
+ */
+export const skillUpdateSchema = z.object({
+  latest: skillVersionSchema,
+  /** Null for a skill that sent no version, as skills before the field did. */
+  yours: skillVersionSchema.nullable(),
+  /** What to tell the donor, how to update in each harness, and when to go on. */
+  message: z.string(),
+  /** The commands the message names, each list run in order. */
+  commands: z.object({
+    /** The Claude Code plugin. Restart Claude Code after them. */
+    claudeCode: z.array(z.string()),
+    /** Skills added with npx skills, as in Codex, run in the folder they were added in. */
+    npxSkills: z.array(z.string()),
+    /** Skills added with npx skills globally. */
+    npxSkillsGlobal: z.array(z.string()),
+  }),
+});
+export type SkillUpdate = z.infer<typeof skillUpdateSchema>;
+
+/** The notice for a skill at `yours`, when `latest` is out. */
+export function skillUpdate(latest: string, yours: string | null): SkillUpdate {
+  const commands = {
+    claudeCode: ['claude plugin marketplace update goodfirsttoken', 'claude plugin update goodfirsttoken@goodfirsttoken'],
+    npxSkills: ['npx skills update'],
+    npxSkillsGlobal: ['npx skills update -g'],
+  };
+  const run = (list: string[]) => list.map((command) => `\`${command}\``).join(', then ');
+  return {
+    latest,
+    yours,
+    message: [
+      `A newer Good First Token skill is out: ${latest}. ${
+        yours === null ? 'This one is older and sent no version.' : `This one is ${yours}.`
+      } Tell the donor before you claim anything. Work submitted with an old skill can be refused.`,
+      `To update in Claude Code, run ${run(commands.claudeCode)}, then restart Claude Code.`,
+      `For skills added with npx skills, as in Codex, run ${run(commands.npxSkills)} in the folder they were added in, or ${run(commands.npxSkillsGlobal)} for global ones.`,
+      'Then start a new session. Go on with this one only when the donor says to.',
+    ].join('\n'),
+    commands,
+  };
+}
