@@ -13,10 +13,10 @@ import { fileURLToPath } from 'node:url';
 // tokens, counting input, cache writes, cache reads, and output.
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const pluginDir = path.join(root, 'plugins/goodfirsttoken');
+const pluginDir = path.join(root, 'skill-src/assets/goodfirsttoken');
 const hook = path.join(pluginDir, 'hooks/token-estimate.mjs');
 const sample = path.join(root, 'scripts/fixtures/sample-transcript.jsonl');
-const plugin = JSON.parse(readFileSync(path.join(pluginDir, '.claude-plugin/plugin.json'), 'utf8'));
+const plugin = JSON.parse(readFileSync(path.join(root, 'plugins/goodfirsttoken/.claude-plugin/plugin.json'), 'utf8'));
 const serverKey = Object.keys(plugin.mcpServers)[0];
 const SUBMIT_TOOL = `mcp__plugin_${plugin.name}_${serverKey}__submit_work`;
 

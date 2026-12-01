@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { defineConfig } from 'vitest/config';
+import { build } from '../../scripts/skills.mjs';
 import { mcpViews } from './scripts/mcp-views.ts';
 
 // Tests run inside the Workers runtime against the whole Worker, with the
@@ -37,18 +38,12 @@ export default defineConfig(async () => {
   const migrations = await readD1Migrations(fileURLToPath(new URL('migrations', import.meta.url)));
   const wrangler = ts.parseConfigFileTextToJson('wrangler.jsonc', readFileSync(new URL('wrangler.jsonc', import.meta.url), 'utf8'));
   const crons = (wrangler.config as { triggers?: { crons?: string[] } }).triggers?.crons ?? [];
-  // Each skill as the Claude Code plugins carry it, built from skill-src/
-  // with its shared parts in place, so the checks read what an agent reads.
-  // pnpm check fails when these differ from what skill-src/ builds.
-  const plugins = new URL('../../plugins/', import.meta.url);
-  const skills = Object.fromEntries(
-    readdirSync(plugins, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .flatMap((plugin) => {
-        const folder = new URL(`${plugin.name}/skills/`, plugins);
-        return readdirSync(folder).map((skill) => [skill, readFileSync(new URL(`${skill}/SKILL.md`, folder), 'utf8')]);
-      }),
-  );
+  // Exercise pending source even while installers still serve the previous release.
+  const { files } = await build(fileURLToPath(new URL('../../', import.meta.url)));
+  const skills = Object.fromEntries([...files].flatMap(([file, content]) => {
+    const match = /^plugins\/[^/]+\/skills\/([^/]+)\/SKILL\.md$/.exec(file);
+    return match?.[1] && typeof content === 'string' ? [[match[1], content] as const] : [];
+  }));
   // The text in the code that writes the MCP tools' answers, so a test can
   // find each sentence a skill quotes from the server: every string and each
   // fixed part of every template in these files, and nothing else from them.
