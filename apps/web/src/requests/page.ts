@@ -5,7 +5,7 @@ import type { NoticeParams } from '../auth/notice-params';
 import { nextFor, signInPath } from '../auth/next';
 import { readSignedIn, siteCaller, type SignedIn } from '../auth/session';
 import { siteOrigin } from '../auth/settings';
-import { gitHubUrls, GitHubError } from '../github';
+import { gitHubUrls, GitHubError, GitHubUnreachable } from '../github';
 import { lookAtRequest, repoFromRequest, requestRepo } from './request';
 
 // /request on the server: what the page reads, and the answer to its forms
@@ -30,14 +30,13 @@ export const NOT_LISTED_WORDS =
 const INVALID = 'Type a repo as owner/repo, or paste its GitHub link.';
 
 /**
- * Whether an error means GitHub didn't answer: GitHub's own error, or a
- * network failure or timeout on the way to it, which fetch throws as a
- * TypeError or a DOMException. The page shows GITHUB_SILENT for each, and
- * never the error itself.
+ * Whether an error means GitHub didn't answer: GitHub's own error, or a call
+ * to it that got no answer, which the GitHub client throws as
+ * GitHubUnreachable. The page shows GITHUB_SILENT for each, and never the
+ * error itself. Any other error is a bug, and goes on.
  */
 function gitHubDidntAnswer(error: unknown): error is Error {
-  if (error instanceof GitHubError || error instanceof TypeError) return true;
-  return error instanceof DOMException && (error.name === 'TimeoutError' || error.name === 'AbortError');
+  return error instanceof GitHubError || error instanceof GitHubUnreachable;
 }
 
 /** What the page shows under the form for the repo typed. */

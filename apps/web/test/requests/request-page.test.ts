@@ -75,10 +75,10 @@ async function project(repo: string, paused = false): Promise<void> {
 /** GitHub's API out of reach from here on: each call to it throws the failure, as fetch does when the network fails or times out. */
 function unreachableGitHub(failure: Error): void {
   const reach = github.fetch;
-  const api = env.GH_API_URL || 'https://api.github.com';
+  const api = new URL(env.GH_API_URL || 'https://api.github.com').origin;
   vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
     const url = input instanceof Request ? input.url : String(input);
-    return url.startsWith(api) ? Promise.reject(failure) : reach(input, init);
+    return new URL(url).origin === api ? Promise.reject(failure) : reach(input, init);
   });
 }
 
@@ -198,7 +198,11 @@ describe('GET /request, signed in', () => {
 
   test("a network failure or timeout on the way to GitHub reads as try again in a minute, and leaks nothing", async () => {
     const browser = await priya();
-    for (const failure of [new TypeError('Network connection lost.'), new DOMException('The operation timed out.', 'TimeoutError')]) {
+    for (const failure of [
+      new Error('Network connection lost.'),
+      new TypeError('Network connection lost.'),
+      new DOMException('The operation timed out.', 'TimeoutError'),
+    ]) {
       unreachableGitHub(failure);
 
       const response = await browser.fetch(query(NOTES));
@@ -229,7 +233,7 @@ describe('POST /request', () => {
 
   test("a network failure on the way to GitHub sends the person back with try again in a minute, and records nothing", async () => {
     const browser = await priya();
-    unreachableGitHub(new TypeError('Network connection lost.'));
+    unreachableGitHub(new Error('Network connection lost.'));
 
     const page = await followed(browser, await browser.post('/request', { repo: NOTES, action: 'request' }));
 
