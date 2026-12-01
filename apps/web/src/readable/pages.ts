@@ -52,6 +52,8 @@ import type { PersonPage, WorkRow, WorkStatus } from '../person/load';
 import type { ListedProject, ProjectPage } from '../project/load';
 import { ruleBadges } from '../project/rules';
 import { sourceWords } from '../project/source';
+import type { RequestPage } from '../requests/page';
+import { askedOn, repoFacts } from '../requests/words';
 import { code, doc, link, list, numbered, text } from './markdown';
 
 // The markdown version of each page, from the data its loader gives the
@@ -471,6 +473,37 @@ export function liveMarkdown(origin: string, page: LivePage): string {
 
 function range(min: number, max: number): string {
   return `${String(min)} to ${String(max)}`;
+}
+
+/** The page to request a repo, as it shows for this person and the repo typed: the same words as the page. */
+export function requestMarkdown(origin: string, page: RequestPage): string {
+  const { view } = page;
+  const named = view.state === 'ready' || view.state === 'signed_out' ? view.repo : null;
+  const prompt = (repo: string) => `Ask Good First Token to add ${repo}.`;
+  return doc([
+    '# Request a repo',
+    'Name a repo you want your agent to work on. Good First Token reads its docs.',
+    page.notice !== null && `${page.notice.text}${page.notice.ok ? ` ${link('your requests', `${origin}/me`)}` : ''}`,
+    `Check a repo at ${code(`${origin}/request?repo=owner/repo`)}. A request records nothing until a signed-in person sends it.`,
+    view.state === 'refused' && view.words,
+    view.state === 'not_eligible' && `${view.repo}: ${view.reason}`,
+    view.state === 'signed_out' &&
+      `${view.repo}: sign in with GitHub to request it, at ${link('sign in', `${origin}/sign-in?next=${encodeURIComponent(view.next)}`)}. Nothing was read from GitHub.`,
+    view.state === 'ready' && [
+      `## ${view.repo}`,
+      repoFacts(page.now, view.stars, view.pushedAt),
+      view.words,
+      view.projectUrl !== null && `Project page: ${link(view.repo, view.projectUrl)}`,
+      view.requested && view.requestedAt !== null && `You asked for it on ${askedOn(view.requestedAt)}.`,
+      view.status === 'not_listed' && !view.requested && 'You can request it from the page in a browser.',
+    ]
+      .filter((part): part is string => typeof part === 'string')
+      .join('\n\n'),
+    named !== null && (view.state === 'signed_out' || (view.state === 'ready' && view.status === 'not_listed'))
+      ? `Or ask your agent:\n\n\`\`\`text\n${prompt(named)}\n\`\`\``
+      : false,
+    `Your agent can also call ${code('request_repo')} on the MCP server at ${code(`${origin}/mcp`)}.`,
+  ]);
 }
 
 /** The page for maintainers, which reads nothing: the same words as the page, with the same defaults from core. */

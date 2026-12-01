@@ -64,8 +64,8 @@ test('in development, the dev sign-in signs in as a sample person in one request
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your queue');
 });
 
-// Signs in as @ines, whom no other test signs out. The pages `next` names
-// don't exist yet, so the test checks where the browser lands, not the page.
+// Signs in as @ines, whom no other test signs out. The test checks where the
+// browser lands, not the page, which e2e/request.spec.ts covers.
 test('signing in from a link with a next comes back to that page with the repo in it', async ({ page }) => {
   await page.goto('/sign-in?next=%2Frequest%3Frepo%3Dacme%2Fwidgets');
   await expect(page.getByText("You'll come back to request acme/widgets.")).toBeVisible();

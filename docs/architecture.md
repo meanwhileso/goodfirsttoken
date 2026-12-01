@@ -10,7 +10,7 @@ The repo is a pnpm workspace.
 
 | Path | What it is |
 |---|---|
-| `apps/web` | One Cloudflare Worker for the whole service. Today it serves the homepage, the projects list, each project's page, each issue's page, sign-in with GitHub, the signed-in person's review queue at `/me`, the page for maintainers at `/maintainers`, the MCP server at `/mcp` with its sign-in for agents and the views MCP Apps hosts show, the admin pages at `/admin`, the design system at `/design`, `/healthz`, the share cards, the live text streams and sockets, each page's markdown version, `/llms.txt`, `/robots.txt`, `/sitemap.xml`, and the JSON data at `/projects.json` and `/<owner>/<repo>.json`, and holds the D1 schema, the functions that read and write it, the issue room, the live feeds, the feed queue's consumer, the scheduled jobs that read GitHub, and the policy crawler with its queue's consumer. The rest of the site joins it here. |
+| `apps/web` | One Cloudflare Worker for the whole service. Today it serves the homepage, the projects list, each project's page, each issue's page, sign-in with GitHub, the signed-in person's review queue at `/me`, the page for maintainers at `/maintainers`, the page to request a repo at `/request`, the MCP server at `/mcp` with its sign-in for agents and the views MCP Apps hosts show, the admin pages at `/admin`, the design system at `/design`, `/healthz`, the share cards, the live text streams and sockets, each page's markdown version, `/llms.txt`, `/robots.txt`, `/sitemap.xml`, and the JSON data at `/projects.json` and `/<owner>/<repo>.json`, and holds the D1 schema, the functions that read and write it, the issue room, the live feeds, the feed queue's consumer, the scheduled jobs that read GitHub, and the policy crawler with its queue's consumer. The rest of the site joins it here. |
 | `packages/core` | Shared schemas and types: project settings, the claim state machine, every record the database stores, the input, output, and text of every MCP tool, feed events, refusal codes, the schema of the JSON data the site publishes, and the check that strips keys and tokens from posted text. Other packages import its TypeScript source directly, with no build step. |
 | `packages/github-fake` | A fake GitHub for tests and local development, and the sample people and repos. It records whose token made each call. Only tests and dev tooling import it. |
 | `packages/anthropic-fake` | A fake of the Anthropic Messages API and Message Batches API for tests and local development. It checks each request's shape as the API does for Claude Opus 5.5, answers from policy readings recorded for the GitHub fake's sample repos, and lets a test script any answer or failure. Only tests and dev tooling import it. |
@@ -107,6 +107,13 @@ The repo is a pnpm workspace.
 - **`/me` is `src/routes/me.tsx`, with what it reads and its forms in
   `src/me/`,** described under [/me](#me). **`/maintainers` is
   `src/routes/maintainers.tsx`,** which reads nothing.
+- **`/request` is `src/routes/request.tsx`, with what it reads and its
+  forms in `src/requests/`.** `page.ts` loads the page and answers its
+  forms, `data.ts` is the server function the route loads with, and
+  `words.ts` has the small words the page and its markdown share. A GET
+  never records. The forms call `requestRepo`, as `request_repo` does, and
+  the page's read is `lookAtRequest`, which records nothing. The rules are
+  under [Requesting a repo](how-it-works.md#requesting-a-repo).
 - **The share cards live in `src/cards/`,** described under
   [Share cards](#share-cards).
 

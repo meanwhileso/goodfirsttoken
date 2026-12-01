@@ -7,6 +7,8 @@ import { ownedBySite, repoFromPath } from '../issue/path';
 import { loadLeaderboard } from '../leaderboard/load';
 import { loadLive } from '../live/load';
 import { loadMePage } from '../me/page';
+import { requestSearch } from '../requests/data';
+import { loadRequestPage } from '../requests/page';
 import { loadPerson } from '../person/load';
 import { loadProject, loadProjectsList } from '../project/load';
 import { loadProjectFile, loadProjectsFile } from './data';
@@ -25,6 +27,7 @@ import {
   personMarkdown,
   projectMarkdown,
   projectsMarkdown,
+  requestMarkdown,
   signInMarkdown,
 } from './pages';
 
@@ -120,6 +123,12 @@ export const MARKDOWN_ROUTES: readonly MarkdownRoute[] = [
   fixed('/maintainers', (request) => {
     const origin = siteOrigin(request);
     return Promise.resolve(markdown(200, maintainersMarkdown(origin), page(origin, '/maintainers')));
+  }),
+  fixed('/request', async (request) => {
+    const origin = siteOrigin(request);
+    const search = requestSearch(Object.fromEntries(new URL(request.url).searchParams));
+    const { page, setCookies } = await loadRequestPage(request, search);
+    return privateMarkdown(requestMarkdown(origin, page), setCookies);
   }),
   fixed('/design', (request) => {
     const origin = siteOrigin(request);
