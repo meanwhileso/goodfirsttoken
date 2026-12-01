@@ -3476,8 +3476,10 @@ tool say the same, and nothing asks GitHub.
   so. The page's notice names the repo it took back.
 - A blocked donor's requests are listed, with "Your account can't make
   requests." and no Withdraw.
-- With no request, the section says "No requests yet." and links to
-  `/request`.
+- With no request, the section says "No requests yet. Ask your agent to
+  request a repo."
+- `/me.md` tells an agent how to take a live request back: call
+  `request_repo` with the repo and `withdraw: true`.
 - It is read on its own. When the database can't answer, the section says
   its requests can't be read, and the rest of the page shows. `/me.md` has
   the same section.

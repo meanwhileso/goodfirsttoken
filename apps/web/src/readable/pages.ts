@@ -36,7 +36,7 @@ import { formatRate, formatTokens } from '../leaderboard/format';
 import type { LivePage } from '../live/load';
 import { followUpSource } from '@goodfirsttoken/core/text';
 import type { FollowThroughShown } from '../me/follow';
-import { askedOn, BLOCKED_REQUESTS, REQUEST_STATUS_NAMES } from '../me/request-words';
+import { askedOn, BLOCKED_REQUESTS, REQUEST_STATUS_NAMES, REQUESTS_UNREADABLE, WITHDRAW_BY_AGENT } from '../me/request-words';
 import {
   everyText,
   HARNESS_NAMES,
@@ -619,7 +619,7 @@ export function meMarkdown(origin: string, page: MePage): string {
     queue,
     '## Your requests',
     requests === null
-      ? "Your requests can't be read right now. Try again in a moment."
+      ? REQUESTS_UNREADABLE
       : [
           requests.blocked && BLOCKED_REQUESTS,
           list(
@@ -627,7 +627,8 @@ export function meMarkdown(origin: string, page: MePage): string {
               (request) =>
                 `${request.projectUrl === null ? text(request.repo) : link(request.repo, request.projectUrl)}: ${text(REQUEST_STATUS_NAMES[request.status])}, asked ${askedOn(request.requestedAt)}. ${text(REQUEST_STATUS_WORDS[request.status])}`,
             ),
-          ) ?? (requests.blocked ? null : `No requests yet. ${link('Ask for a repo', `${origin}/request`)}.`),
+          ) ?? (requests.blocked ? null : 'No requests yet. Ask your agent to request a repo.'),
+          requests.items.length > 0 && !requests.blocked && WITHDRAW_BY_AGENT,
         ]
           .filter((part) => part !== null && part !== false)
           .join('\n\n'),

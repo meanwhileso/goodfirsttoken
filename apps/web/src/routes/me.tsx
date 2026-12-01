@@ -42,7 +42,7 @@ import {
   when,
 } from '../me/follow-words';
 import { answerMeForm } from '../me/page';
-import { askedOn, BLOCKED_REQUESTS, REQUEST_STATUS_NAMES } from '../me/request-words';
+import { askedOn, BLOCKED_REQUESTS, REQUEST_STATUS_NAMES, REQUESTS_UNREADABLE } from '../me/request-words';
 import { ME_PATH } from '../me/paths';
 import accountCss from '../styles/account-page.css?url';
 import { routeHead } from '../readable/head';
@@ -333,15 +333,13 @@ function Requests({ requests }: { requests: RequestsShown | null }) {
         </Marker>
       </RailHead>
       {requests === null ? (
-        <p className="account__empty">Your requests can&apos;t be read right now. Load the page again in a minute.</p>
+        <p className="account__empty">{REQUESTS_UNREADABLE}</p>
       ) : (
         <>
           {requests.blocked && <p className="account__empty">{BLOCKED_REQUESTS}</p>}
           {requests.items.length === 0 ? (
             !requests.blocked && (
-              <p className="account__empty">
-                No requests yet. <a href="/request">Ask for a repo.</a>
-              </p>
+              <p className="account__empty">No requests yet. Ask your agent to request a repo.</p>
             )
           ) : (
             <ul className="requests">

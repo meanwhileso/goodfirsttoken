@@ -15,6 +15,12 @@ export const REQUEST_STATUS_NAMES: Record<RequestStatus, string> = {
 /** What a blocked donor's requests say in place of Withdraw. */
 export const BLOCKED_REQUESTS = "Your account can't make requests.";
 
+/** What the section says, on /me and in /me.md, when the requests can't be read. */
+export const REQUESTS_UNREADABLE = "Your requests can't be read right now. Load the page again in a minute.";
+
+/** How an agent takes a request back, in /me.md. */
+export const WITHDRAW_BY_AGENT = 'To take one back, call `request_repo` with the repo and `withdraw: true`.';
+
 /** A day in UTC, like `Nov 3`, as the request's row shows when it was asked. */
 export function askedOn(time: number): string {
   return new Date(time).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });

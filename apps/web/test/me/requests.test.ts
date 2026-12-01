@@ -125,6 +125,7 @@ describe('your requests on /me', () => {
     expect(before).toContain('asked Oct 14');
     expect(before).not.toContain(`href="${ORIGIN}/${NOTES}"`);
     expect(await markdown(browser)).toContain(`sample-owner/sample-notes: not listed yet, asked Oct 14. Not listed on Good First Token yet.`);
+    expect(await markdown(browser)).toContain('To take one back, call `request_repo` with the repo and `withdraw: true`.');
 
     await project(NOTES, 'approved');
 
@@ -186,12 +187,16 @@ describe('your requests on /me', () => {
     expect(section).toContain('not listed yet');
   });
 
-  test('with no request, it says so and links to /request, on the page and in /me.md', async () => {
+  test('with no request, it says to ask an agent, with no link, on the page and in /me.md', async () => {
     const browser = await site(PRIYA);
 
-    expect(requestsOf(await page(browser))).toContain('No requests yet.');
-    expect(requestsOf(await page(browser))).toContain('href="/request"');
-    expect(await markdown(browser)).toContain(`No requests yet. [Ask for a repo](${ORIGIN}/request).`);
+    const section = requestsOf(await page(browser));
+    expect(section).toContain('No requests yet. Ask your agent to request a repo.');
+    expect(section).not.toContain('href=');
+    const text = await markdown(browser);
+    expect(text).toContain('No requests yet. Ask your agent to request a repo.');
+    expect(text).not.toContain(`${ORIGIN}/request)`);
+    expect(text).not.toContain('withdraw: true');
   });
 
   test("when the requests can't be read, the section says so in a line and the rest of /me shows", async () => {
@@ -205,10 +210,10 @@ describe('your requests on /me', () => {
 
     const html = await page(browser);
 
-    expect(requestsOf(html)).toContain("Your requests can&#x27;t be read right now.");
+    expect(requestsOf(html)).toContain('Your requests can&#x27;t be read right now. Load the page again in a minute.');
     expect(html).toContain('connected agents');
     expect(html).toContain('interests');
-    expect(await markdown(browser)).toContain("Your requests can't be read right now.");
+    expect(await markdown(browser)).toContain("Your requests can't be read right now. Load the page again in a minute.");
   });
 });
 
@@ -303,5 +308,6 @@ describe('a blocked donor on /me', () => {
     const text = await markdown(browser);
     expect(text).toContain("Your account can't make requests.");
     expect(text).toContain(NOTES);
+    expect(text).not.toContain('withdraw: true');
   });
 });
