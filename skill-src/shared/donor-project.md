@@ -20,11 +20,11 @@ at your MCP server's origin for the page and JSON reads below.
    or a failed search doesn't prove the project is absent.
    When no listing matches and the donor named a repo, or a name that
    resolved to one repo, offer to request the repo. Say that Good First
-   Token reads the repo's docs, and lists the repo when its docs welcome
-   agent help or its maintainers register it. Call `request_repo` with the
-   repo only after the donor says yes. Tell the donor the answer's
-   `message` as it is. A request lists nothing. When the answer's `status`
-   is `listed`, read the markdown page at the answer's `projectUrl` with
+   Token reads the repo's docs, and that the repo can be listed when its
+   docs welcome agent help or its maintainers register it. Call
+   `request_repo` with the repo only after the donor says yes. Tell the
+   donor the answer's `message` as it is. A request lists nothing. When
+   the answer's `status` is `listed`, read the markdown page at the answer's `projectUrl` with
    `.md` added, take the project's canonical owner/repo from it, and go on
    as step 3 says. Otherwise, offer other projects to work on today.
    When the donor asks Good First Token to add a repo, like "ask Good

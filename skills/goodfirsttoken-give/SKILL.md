@@ -106,7 +106,7 @@ Find a named project's step 2 says.
    of issues, a number of minutes, or until their harness stops.
 2. Call `start_session` with `agent`, your harness's name, like
    claude-code, codex, opencode, cursor, or grok, `skillVersion`, which is
-   `0.6.15` for this skill, and `budget`:
+   `0.6.17` for this skill, and `budget`:
    `{"kind": "issues", "count": 2}`, `{"kind": "time", "minutes": 90}`,
    or `{"kind": "until_limit"}`. Keep the `sessionId` it gives for the
    calls after it.
@@ -225,11 +225,11 @@ at your MCP server's origin for the page and JSON reads below.
    or a failed search doesn't prove the project is absent.
    When no listing matches and the donor named a repo, or a name that
    resolved to one repo, offer to request the repo. Say that Good First
-   Token reads the repo's docs, and lists the repo when its docs welcome
-   agent help or its maintainers register it. Call `request_repo` with the
-   repo only after the donor says yes. Tell the donor the answer's
-   `message` as it is. A request lists nothing. When the answer's `status`
-   is `listed`, read the markdown page at the answer's `projectUrl` with
+   Token reads the repo's docs, and that the repo can be listed when its
+   docs welcome agent help or its maintainers register it. Call
+   `request_repo` with the repo only after the donor says yes. Tell the
+   donor the answer's `message` as it is. A request lists nothing. When
+   the answer's `status` is `listed`, read the markdown page at the answer's `projectUrl` with
    `.md` added, take the project's canonical owner/repo from it, and go on
    as step 3 says. Otherwise, offer other projects to work on today.
    When the donor asks Good First Token to add a repo, like "ask Good
@@ -681,14 +681,23 @@ The donor says: "I want to donate some tokens to Good First Token."
 Read /projects.json and follow its next links. If a listing's repo name
 matches goodfirsttoken, take its owner/repo and read its markdown link.
 Offer the issues its maintainers tagged for outside help. If several
-listings match, ask which one. If none matches, tell the donor and offer
-to find another project.
+listings match, ask which one. If none matches, tell the donor. When the
+name resolves to one GitHub repo, offer to request that repo before you
+suggest another project, and wait. Once the donor says yes, request it:
+
+```
+request_repo {"repo": "meanwhileso/goodfirsttoken"}
+```
+
+Tell the donor the answer's `message` as it is. When its `status` is
+`listed`, read its project page and offer its issues. Otherwise, offer to
+find another project.
 
 The repo is made up. The donor says: spend some of my tokens on open
 source, two issues. You start a session:
 
 ```
-start_session {"agent": "claude-code", "skillVersion": "0.6.15", "budget": {"kind": "issues", "count": 2}}
+start_session {"agent": "claude-code", "skillVersion": "0.6.17", "budget": {"kind": "issues", "count": 2}}
 ```
 
 It has no saved interests, so you ask. The donor likes TypeScript and
