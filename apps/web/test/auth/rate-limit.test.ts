@@ -96,16 +96,33 @@ test("GitHub's redirect back counts toward the same limit", async () => {
   expect(github.calls.some((call) => call.operation === 'POST /login/oauth/access_token')).toBe(false);
 });
 
-test('in development, the dev sign-in counts toward the same limit', async () => {
+test('in development, many dev sign-ins leave the sign-in limit untouched', async () => {
   restore = runAsDevelopment();
   github = startGitHub();
   const busy = new Browser();
-  for (let i = 0; i < LIMIT; i++) await busy.post('/auth/sign-in');
+  for (let i = 0; i < LIMIT + 5; i++) {
+    expect((await busy.post('/auth/dev/sign-in', { login: 'priya' })).status).toBe(303);
+  }
 
-  const devSignIn = await busy.post('/auth/dev/sign-in', { login: 'priya' });
+  const own = await busy.post('/auth/sign-in');
 
-  expect(devSignIn.status).toBe(429);
-  expect(github.calls).toEqual([]);
+  expect(own.status).toBe(303);
+});
+
+test('in development, a real sign-in still returns too many past 20 a minute, and the dev sign-in still answers', async () => {
+  restore = runAsDevelopment();
+  github = startGitHub();
+  const busy = new Browser();
+  const answers: number[] = [];
+  for (let i = 0; i < LIMIT; i++) answers.push((await busy.post('/auth/sign-in')).status);
+
+  const over = await busy.post('/auth/sign-in');
+  const stillDev = await busy.post('/auth/dev/sign-in', { login: 'priya' });
+
+  expect(answers).toEqual(Array<number>(LIMIT).fill(303));
+  expect(over.status).toBe(429);
+  expect(over.headers.get('retry-after')).toBe('60');
+  expect(stillDev.status).toBe(303);
 });
 
 // What a browser says about a request another site's page makes it send,

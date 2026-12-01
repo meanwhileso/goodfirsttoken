@@ -6,8 +6,7 @@ import { expect, test } from './fixtures';
 // sample work from POST /dev/seed leaves two registrations and a crawler
 // find waiting, on the fake's made-up repos. Approving a registration lists
 // it on the homepage, so these run in the `admin` project, once the other
-// tests are done. Every sign-in counts toward the limit of 20 a minute from
-// this machine, so the tests sign in as few times as they can.
+// tests are done.
 
 const NOTES = 'sample-owner/sample-notes';
 const HARBOR = 'sample-owner/sample-harbor';

@@ -189,7 +189,8 @@ async function route(request: Request): Promise<Response> {
     // Outside development this route doesn't exist.
     if (!isDevelopment()) return text(404, 'Not Found');
     if (!fromThisSite(request, origin)) return OTHER_SITE();
-    if (!(await underSignInLimit(request))) return tooManySignIns();
+    // This route is development-only, so it does not share the sign-in
+    // limit that production and staging use.
     return devSignIn(getAuth(origin), request, origin);
   }
   if (endpoint === `POST ${AUTH_BASE_PATH}/sign-in`) {
