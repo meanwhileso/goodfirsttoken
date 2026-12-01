@@ -5942,11 +5942,17 @@ finish the work. follow carries the same rules too.
 - Each refusal a donor's tool can give has an entry with what to do.
 
 **give** spends a session's budget. When the donor names a project, it
-offers that project's tagged issues. Otherwise, it asks `suggest_issues`
-for three issues, shows each with its tag, claimants, slots, PR mode, and tough
-badge, and lets the donor pick one or more. When a pick's project has a
-CLA, it shows the link, and sends `claConfirmed` only once the donor
-confirmed they signed it. It claims the first
+offers that project's tagged issues. When the donor named a repo that
+isn't listed, it offers to request it, and calls `request_repo` only on
+the donor's yes. It tells the donor the answer's message, goes on to the
+project's issues when the repo is listed, and otherwise offers other
+projects. Asked directly, like "ask Good First Token to add owner/repo",
+it calls `request_repo` with no session and tells the donor the message.
+With no project named, it asks `suggest_issues` for three issues, shows
+each with its tag, claimants, slots, PR mode, and tough badge, and lets
+the donor pick one or more. When a pick's project has a CLA, it shows the
+link, and sends `claConfirmed` only once the donor confirmed they signed
+it. It claims the first
 pick with the rest as the queue, and claims the next pick once a claim is
 submitted or released, with `claConfirmed` when the donor confirmed that
 pick's CLA, until the budget is spent or the donor stops. Then it shows

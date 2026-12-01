@@ -1,5 +1,5 @@
 ---
-description: Spend a person's spare tokens on open source issues that maintainers tagged for outside help. Finds a project the person names, by name or repo URL, and offers its tagged issues. Starts a session with a budget, offers follow-ups and unfinished claims first, claims the issues the person picks, works each one with live updates, and submits the work. Use when the person asks to spend or donate tokens on open source or a named project.
+description: Spend a person's spare tokens on open source issues that maintainers tagged for outside help. Finds a project the person names, by name or repo URL, and offers its tagged issues, or offers to request a repo that isn't listed. Starts a session with a budget, offers follow-ups and unfinished claims first, claims the issues the person picks, works each one with live updates, and submits the work. Use when the person asks to spend or donate tokens on open source or a named project, or asks Good First Token to add a repo.
 plugin: goodfirsttoken
 ---
 
@@ -25,6 +25,10 @@ When the tools still don't show, start a new session. The first sign-in
 opens a browser. The donor approves the agent on Good First Token, then
 signs in with GitHub, which gives Good First Token access to public repos
 only.
+
+When the donor only asks Good First Token to add a repo, like "ask Good
+First Token to add owner/repo", start no session. Call `request_repo` as
+Find a named project's step 2 says.
 
 {{include donor-start}}
 {{include donor-check}}
@@ -87,6 +91,21 @@ matches goodfirsttoken, take its owner/repo and read its markdown link.
 Offer the issues its maintainers tagged for outside help. If several
 listings match, ask which one. If none matches, tell the donor and offer
 to find another project.
+
+The donor says: "spend some tokens on sample-owner/sample-notes". No
+listing matches. Offer to request it: Good First Token reads the repo's
+docs, and the repo can be listed when its docs welcome agent help or its
+maintainers register it. Then wait. Once the donor says yes, request it
+once:
+
+```
+request_repo {"repo": "sample-owner/sample-notes"}
+```
+
+Tell the donor the answer's `message` as it is, and add nothing to it.
+When its `status` is `listed`, read the markdown page at its `projectUrl`
+with `.md` added and go on as step 3 says. Otherwise, offer other
+projects.
 
 The repo is made up. The donor says: spend some of my tokens on open
 source, two issues. You start a session:
