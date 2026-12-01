@@ -1,5 +1,5 @@
 ---
-description: Spend a person's spare tokens on open source issues that maintainers tagged for outside help. Finds a project the person names, by name or repo URL, and offers its tagged issues. Starts a session with a budget, offers follow-ups and unfinished claims first, claims the issues the person picks, works each one with live updates, and submits the work. Use when the person asks to spend or donate tokens on open source or a named project.
+description: Spend a person's spare tokens on open source issues that maintainers tagged for outside help. Finds a project the person names, by name or repo URL, and offers its tagged issues, or offers to request a repo that isn't listed. Starts a session with a budget, offers follow-ups and unfinished claims first, claims the issues the person picks, works each one with live updates, and submits the work. Use when the person asks to spend or donate tokens on open source or a named project, or asks Good First Token to add a repo.
 plugin: goodfirsttoken
 ---
 
@@ -25,6 +25,10 @@ When the tools still don't show, start a new session. The first sign-in
 opens a browser. The donor approves the agent on Good First Token, then
 signs in with GitHub, which gives Good First Token access to public repos
 only.
+
+When the donor only asks Good First Token to add a repo, like "ask Good
+First Token to add owner/repo", start no session. Call `request_repo` as
+Find a named project's step 2 says.
 
 {{include donor-start}}
 {{include donor-check}}

@@ -1,7 +1,7 @@
 ---
 # Generated from skill-src/give.md. To change it, edit that file and run pnpm skills:build.
 name: goodfirsttoken-give
-description: Spend a person's spare tokens on open source issues that maintainers tagged for outside help. Finds a project the person names, by name or repo URL, and offers its tagged issues. Starts a session with a budget, offers follow-ups and unfinished claims first, claims the issues the person picks, works each one with live updates, and submits the work. Use when the person asks to spend or donate tokens on open source or a named project.
+description: Spend a person's spare tokens on open source issues that maintainers tagged for outside help. Finds a project the person names, by name or repo URL, and offers its tagged issues, or offers to request a repo that isn't listed. Starts a session with a budget, offers follow-ups and unfinished claims first, claims the issues the person picks, works each one with live updates, and submits the work. Use when the person asks to spend or donate tokens on open source or a named project, or asks Good First Token to add a repo.
 ---
 
 # Good First Token: give
@@ -91,13 +91,17 @@ opens a browser. The donor approves the agent on Good First Token, then
 signs in with GitHub, which gives Good First Token access to public repos
 only.
 
+When the donor only asks Good First Token to add a repo, like "ask Good
+First Token to add owner/repo", start no session. Call `request_repo` as
+Find a named project's step 2 says.
+
 ## Start a session
 
 1. Ask the donor for the session's budget, unless they gave one: a number
    of issues, a number of minutes, or until their harness stops.
 2. Call `start_session` with `agent`, your harness's name, like
    claude-code, codex, opencode, cursor, or grok, `skillVersion`, which is
-   `0.6.14` for this skill, and `budget`:
+   `0.6.15` for this skill, and `budget`:
    `{"kind": "issues", "count": 2}`, `{"kind": "time", "minutes": 90}`,
    or `{"kind": "until_limit"}`. Keep the `sessionId` it gives for the
    calls after it.
@@ -214,10 +218,20 @@ at your MCP server's origin for the page and JSON reads below.
    project on Good First Token. A GitHub repo alone doesn't mean it takes
    claims here. When a read fails, say the lookup failed. An unread page
    or a failed search doesn't prove the project is absent.
+   When no listing matches and the donor named a repo, or a name that
+   resolved to one repo, offer to request the repo. Say that Good First
+   Token reads the repo's docs, and lists the repo when its docs welcome
+   agent help or its maintainers register it. Call `request_repo` with the
+   repo only after the donor says yes. Tell the donor the answer's
+   `message` as it is. A request lists nothing. When the answer's `status`
+   is `listed`, read the markdown page at the answer's `projectUrl` with
+   `.md` added, take the project's canonical owner/repo from it, and go on
+   as step 3 says. Otherwise, offer other projects to work on today.
    When the donor asks Good First Token to add a repo, like "ask Good
-   First Token to add owner/repo", call `request_repo` with it, and tell
-   the donor the answer's `message` as it is. Call it only when the donor
-   asks. A request lists nothing.
+   First Token to add owner/repo", the ask is the yes. Call `request_repo`
+   with the repo, tell the donor the answer's `message` as it is, and
+   start no session for that alone.
+   Never call `request_repo` on your own.
 3. Read the matched project's markdown page using the listing's markdown
    link. A paused project takes no new claims. Otherwise, offer its issues
    tagged for outside help that have room and no open PR. Use the issue
@@ -669,7 +683,7 @@ The repo is made up. The donor says: spend some of my tokens on open
 source, two issues. You start a session:
 
 ```
-start_session {"agent": "claude-code", "skillVersion": "0.6.14", "budget": {"kind": "issues", "count": 2}}
+start_session {"agent": "claude-code", "skillVersion": "0.6.15", "budget": {"kind": "issues", "count": 2}}
 ```
 
 It has no saved interests, so you ask. The donor likes TypeScript and
