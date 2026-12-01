@@ -95,7 +95,8 @@ test.describe('the prompt', () => {
   test("its copy button puts the prompt, which names this site's start.md, on the clipboard", async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await openHome(page);
-    const button = page.getByRole('button', { name: 'Copy prompt', exact: true });
+    // After the click its name starts with `copied.`, so the match is on the end.
+    const button = page.getByRole('button', { name: /Copy prompt$/ });
 
     await button.click();
 
