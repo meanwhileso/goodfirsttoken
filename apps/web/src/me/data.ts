@@ -3,7 +3,7 @@ import { appendResponseHeader, getRequest, setResponseHeader } from '@tanstack/r
 import { noticeParams, type NoticeParams } from '../auth/notice-params';
 import { loadMePage, type MePageResult } from './page';
 
-export type { MePage, MePageResult, Queue } from './page';
+export type { MePage, MePageResult, Queue, RequestsShown } from './page';
 
 // Runs on the server when /me loads. It answers on its own URL under
 // /_serverFn/ too, which anyone can call, so loadMePage reads the session

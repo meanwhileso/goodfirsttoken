@@ -16,6 +16,7 @@ import {
   getLiveRequestByName,
   getPerson,
   getProject,
+  listLiveRequests,
   listProjectsWithRepoId,
   storedRepoIds,
   withdrawRequest,
@@ -148,6 +149,39 @@ async function statusOf(db: D1Database, name: string, identity: RepoIdentity): P
   const paused = shown.find((project) => project.status === 'paused');
   if (paused) return { status: 'paused', project: paused };
   return { status: 'not_listed', project: null };
+}
+
+/** One of a person's live requests, with where it stands now. */
+export interface RequestStanding {
+  id: string;
+  /** The repo as GitHub named it when the person asked. */
+  repo: string;
+  status: RequestStatus;
+  /** The project page, when the repo has one. */
+  projectUrl: string | null;
+  requestedAt: number;
+}
+
+/**
+ * The person's live requests, newest first, each with its status by the same
+ * rule request_repo answers with. It reads the database alone and asks
+ * GitHub nothing, so a project stored before IDs were, with no ID filled in
+ * yet, doesn't match: matching it takes GitHub's word on when the repo was made.
+ */
+export async function liveRequests(db: D1Database, person: number, origin: string): Promise<RequestStanding[]> {
+  const live = await listLiveRequests(db, person);
+  return Promise.all(
+    live.map(async (request) => {
+      const { status, project } = await statusOf(db, request.repo, { id: request.repoId, createdAt: null });
+      return {
+        id: request.id,
+        repo: request.repo,
+        status,
+        projectUrl: project === null ? null : `${origin}/${project.repo}`,
+        requestedAt: request.requestedAt,
+      };
+    }),
+  );
 }
 
 function answerOf(repo: string, status: RequestStatus, requested: boolean, project: ProjectRecord | null, origin: string): RequestAnswer {

@@ -1,7 +1,7 @@
 import type { APIRequestContext, Page } from '@playwright/test';
 import { LOCAL_API_URL, LOCAL_WEB_URL } from '@goodfirsttoken/github-fake/local';
 import type { Client } from '@modelcontextprotocol/client';
-import { connectAgent, runAddress } from '../scripts/skill-run';
+import { ADMIN, connectAgent, MAINTAINER, runAddress } from '../scripts/skill-run';
 import { expect, test } from './fixtures';
 import { SITE } from './hosts';
 
@@ -23,6 +23,7 @@ import { SITE } from './hosts';
 
 const DESKTOP = 'sample-owner/sample-desktop#1431';
 const BUNDLER = 'sample-owner/sample-bundler#120';
+const REQUESTED = 'sample-owner/sample-cli';
 const AGENT = 'Good First Token skill run (priya)';
 const SUMMARY = 'Adds a note on the second resume.';
 const WIDTHS = [390, 1280];
@@ -415,6 +416,55 @@ test("priya's agent saves a wake for her open PR, /me shows it, and the mode she
   const work = await call('my_work', {});
   expect(work.followMode).toEqual({ mode: 'ask_first', chosen: true });
   expect((work.openPrs as { followMode: string }[]).map((open) => open.followMode)).toEqual(['ask_first']);
+});
+
+test("priya's request shows on /me as not listed yet, shows as listed once an admin approves a registration of the repo, and she withdraws it", async ({ page }) => {
+  expect(await call('request_repo', { repo: REQUESTED })).toMatchObject({ status: 'not_listed', requested: true });
+  await devSignIn(page, 'priya');
+  const requests = page.locator('section').filter({ has: page.getByRole('heading', { name: /Your requests/ }) });
+  const row = requests.locator('.request-item').filter({ hasText: REQUESTED });
+  await expect(row).toContainText('not listed yet');
+  await expect(row).toContainText('Its maintainers can register it at /maintainers.');
+  await expect(row.getByRole('link')).toHaveCount(0);
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(row.getByRole('button', { name: `Withdraw your request for ${REQUESTED}` })).toBeVisible();
+    expect(await scrollsSideways(page)).toBe(false);
+  }
+
+  // The repo's maintainer registers it, and a sample admin approves it, each from their own agent.
+  const maintainer = await connectAgent(SITE, runAddress(), MAINTAINER);
+  const admin = await connectAgent(SITE, runAddress(), ADMIN);
+  try {
+    const answerOf = async (client: Client, name: string, args: Record<string, unknown>) => {
+      const result = await client.callTool({ name, arguments: args });
+      const text = (result.content as { type: string; text?: string }[]).map((part) => part.text ?? '').join('\n');
+      expect(result.isError, text).toBeFalsy();
+      return (result.structuredContent ?? {}) as Record<string, unknown>;
+    };
+    const proposal = await answerOf(maintainer, 'register_project', { repo: REQUESTED });
+    await answerOf(maintainer, 'register_project', { repo: REQUESTED, settings: proposal.settings });
+    const queue = await answerOf(admin, 'admin_queue', { kind: 'registration' });
+    const waiting = (queue.items as { id: string; repo: string }[]).find((one) => one.repo === REQUESTED);
+    expect(waiting, 'the registration waits for an admin').toBeDefined();
+    expect(await answerOf(admin, 'admin_decide', { id: waiting?.id, decision: 'approve' })).toMatchObject({ status: 'approved' });
+  } finally {
+    await maintainer.close();
+    await admin.close();
+  }
+
+  await page.reload();
+  await expect(row).toContainText('listed');
+  await expect(row).not.toContainText('not listed yet');
+  await expect(row).toContainText('Find its issues on its project page.');
+  await expect(row.getByRole('link', { name: new RegExp(REQUESTED) })).toHaveAttribute('href', `${SITE}/${REQUESTED}`);
+
+  await row.getByRole('button', { name: `Withdraw your request for ${REQUESTED}` }).click();
+
+  await page.waitForURL((url) => url.pathname === '/me');
+  await expect(page.getByRole('status')).toContainText(`Withdrew your request for ${REQUESTED}.`);
+  await expect(row).toHaveCount(0);
+  expect(await call('request_repo', { repo: REQUESTED })).toMatchObject({ status: 'listed', requested: false });
 });
 
 test('Disconnect on /me cuts the agent off, and its next tool call fails', async ({ page }) => {

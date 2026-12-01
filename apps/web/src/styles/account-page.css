@@ -43,6 +43,14 @@
 .queue-item__warning { color: var(--attention); font-size: 15px; overflow-wrap: anywhere; }
 .queue-item__form, .queue-item__cleared { display: flex; flex-direction: column; gap: 14px; }
 
+/* One of the person's live requests for a repo. On a phone, the row's parts wrap onto a second line, as feed rows do. */
+.requests { list-style: none; padding: 0; margin: 0; }
+.request-item { display: flex; flex-direction: column; gap: 6px; padding-block: 18px; border-top: 1px solid var(--line-soft); }
+.request-item:first-child { padding-top: 0; border-top: 0; }
+.request-item__head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; overflow-wrap: anywhere; }
+.request-item__repo { flex: 1 1 14em; min-width: 0; }
+.request-item__words { max-width: 44em; overflow-wrap: anywhere; }
+
 /* Form fields. */
 .account-field { display: flex; flex-direction: column; gap: 6px; max-width: 44em; }
 .account-field label { font: 500 13px/1.4 var(--font-mono); }

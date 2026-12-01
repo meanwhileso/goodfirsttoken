@@ -968,9 +968,10 @@ The rules are in [how-it-works.md](how-it-works.md#your-queue-on-me).
 
 | File | What it does |
 |---|---|
-| `src/me/page.ts` | What `/me` reads, and the answer to its forms: Open PR, which clears the work to open as a PR and opens nothing on GitHub, the follow-through forms, and the interests |
+| `src/me/page.ts` | What `/me` reads, and the answer to its forms: Open PR, which clears the work to open as a PR and opens nothing on GitHub, the follow-through forms, Withdraw, and the interests |
 | `src/me/follow.ts` | `readFollowThrough`: the person's open PRs, each with its state, follow-ups, and next check, their mode, and their wakes, each marked when it stopped |
 | `src/me/follow-words.ts` | The words for modes, states, harnesses, levels, steps, and next checks that the page, its notices, and `/me.md` share, with no server imports, so the page can use them |
+| `src/me/request-words.ts` | The words for a person's requests that the page and `/me.md` share: each status's name, the blocked donor's line, and the day a request was asked, with no server imports |
 | `src/me/refusals.ts` | The page's words for each refusal `open_pr` and `set_follow_through` list, in one place |
 | `src/me/data.ts` | `getMePage`, the server function the route's loader calls |
 | `src/me/paths.ts` | The page's path, with no imports, so pages can use it |
@@ -991,6 +992,14 @@ The rules are in [how-it-works.md](how-it-works.md#your-queue-on-me).
   `setFollowThroughAs` in `src/mcp/donor.ts`, which the tool wraps as its
   answer, so its checks and `saveFollowThrough`'s one batch are the same
   for both.
+- **Requests from the database alone.** `readRequests` in `src/me/page.ts`
+  calls `liveRequests` in `src/requests/request.ts`, which reads
+  `listLiveRequests` in `src/db/requests.ts`, newest first through
+  `repo_requests_by_person`, and gives each the status `statusOf` works out
+  for `request_repo`, from the stored GitHub ID. It asks GitHub nothing.
+  Withdraw is `withdrawOwnRequest`, one `UPDATE` that matches the request's
+  ID, its owner, and that it is live, so another person's request, or one
+  withdrawn already, changes nothing.
 - **Follow-through as the tools read it.** `readFollowThrough` in
   `src/me/follow.ts` reads `listOpenPrsOf`, `listFollowFacts`, the modes,
   `listWakes`, and `listStoppedWakes`, and runs core's `followThroughOf`
