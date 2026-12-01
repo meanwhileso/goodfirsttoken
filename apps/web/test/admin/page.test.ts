@@ -690,8 +690,8 @@ describe('pauses and policy changes on /admin', () => {
 
     const answer = await back(browser, await browser.post('/admin', { action: 'decide', id, decision: 'approve' }));
 
-    expect(answer).toContain(`Resumed ${BUNDLER}. Status: approved.`);
-    expect(answer).toContain('A resume doesn&#x27;t bring it back.');
+    expect(answer).toContain(`Resumed ${BUNDLER}. ${BUNDLER} is archived on GitHub. It stays off the site while GitHub shows it this way, and the next sync pauses it again.`);
+    expect(answer).not.toContain('Status: approved.');
   });
 
   test('keeping a pause needs a reason, and with one the project stays paused as the admin\'s own pause', async () => {
@@ -702,7 +702,7 @@ describe('pauses and policy changes on /admin', () => {
     const refused = await back(browser, await browser.post('/admin', { action: 'decide', id, decision: 'reject' }));
     const kept = await back(browser, await browser.post('/admin', { action: 'decide', id, decision: 'reject', reason: 'The ban stands.' }));
 
-    expect(refused).toContain('Nothing changed. A rejection needs a reason.');
+    expect(refused).toContain('Nothing changed. Keeping it paused needs a reason.');
     expect(refused).toContain(BAN_REASON);
     expect(kept).toContain(`Kept ${BUNDLER} paused, as your pause.`);
     expect(kept).toContain('No pauses waiting.');
@@ -752,7 +752,7 @@ describe('pauses and policy changes on /admin', () => {
     const refused = await back(browser, await browser.post('/admin', { action: 'decide', id, decision: 'reject' }));
     const kept = await back(browser, await browser.post('/admin', { action: 'decide', id, decision: 'reject', reason: 'Not a change.' }));
 
-    expect(refused).toContain('Nothing changed. A rejection needs a reason.');
+    expect(refused).toContain('Nothing changed. Keeping the listing needs a reason.');
     expect(kept).toContain(`Kept the listing of ${BUNDLER} as it was.`);
     expect(kept).toContain('No policy changes waiting.');
     expect(await getProject(env.DB, BUNDLER)).toMatchObject({ policy: { quote: OLD.quote, tier: 'invites_agents' } });

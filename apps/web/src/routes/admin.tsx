@@ -559,7 +559,7 @@ function Pause({ item, now }: { item: QueueItem; now: number }) {
         <p className="small">
           {`It took over a pause @${pause.tookOver.by} made ${span(pause.tookOver.at, now)} ago, `}
           {pause.tookOver.reason === null ? 'with no reason' : `with their reason, in their own words: ${JSON.stringify(pause.tookOver.reason)}`}
-          . Approving it puts that pause back, for them to lift.
+          . Resume puts that pause back, for them to lift.
         </p>
       )}
       <DoNotListNote item={item} />
@@ -643,7 +643,7 @@ function PolicyChange({ item, now, signInAgain }: { item: QueueItem; now: number
       <Sources item={item} />
       <AiSentences item={item} />
       <ModelReading item={item} />
-      <Block label="its settings now, which approving keeps">
+      <Block label="its settings now, which listing from the new policy keeps">
         <SettingsBadges settings={item.settings} />
       </Block>
       <form method="post" action={ADMIN_PATH}>

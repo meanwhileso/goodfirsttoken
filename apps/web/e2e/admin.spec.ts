@@ -125,7 +125,7 @@ test('an admin resumes a pause the sync made, and lists a project from its new p
   await pause.getByRole('button', { name: 'Keep paused' }).click();
   expect(await kept.evaluate((field: HTMLTextAreaElement) => field.validity.valueMissing)).toBe(true);
   await pause.getByRole('button', { name: 'Resume' }).click();
-  await expect(page.getByRole('status')).toContainText(`Resumed ${LEDGER}. Status: approved.`);
+  await expect(page.getByRole('status')).toContainText(`Resumed ${LEDGER}. ${LEDGER} is archived on GitHub. It stays off the site while GitHub shows it this way, and the next sync pauses it again.`);
   await expect(page.getByRole('article', { name: LEDGER })).toHaveCount(0);
   await expect(page.getByText('No pauses waiting.')).toBeVisible();
 

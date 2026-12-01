@@ -241,6 +241,13 @@ function nothingChanged(problems: Parameters<typeof describeProblems>[0]): strin
   return `Nothing changed. ${describeProblems(problems).split('\n').join('. ')}.`;
 }
 
+/** What a Keep or Reject with no reason says, in the words of the form's own button. */
+function keepNeedsReason(id: string | undefined): string {
+  if (id?.startsWith('pause_')) return 'Keeping it paused needs a reason.';
+  if (id?.startsWith('pchg_')) return 'Keeping the listing needs a reason.';
+  return 'A rejection needs a reason.';
+}
+
 type Said<N extends ToolName> = (value: ToolOutputInput<N>) => string;
 
 function said<N extends ToolName>(outcome: Outcome<N>, success: Said<N>): string {
@@ -261,7 +268,7 @@ async function runForm(caller: Caller, form: FormData, now: number): Promise<str
     });
     if (!input.ok) {
       return input.problems.some((p) => p.field === 'reason') && decision === 'reject'
-        ? 'Nothing changed. A rejection needs a reason.'
+        ? `Nothing changed. ${keepNeedsReason(field(form, 'id'))}`
         : nothingChanged(input.problems);
     }
     return said(await adminDecide(caller, input.value, now), (out) => {
@@ -271,7 +278,11 @@ async function runForm(caller: Caller, form: FormData, now: number): Promise<str
           out.status === 'paused'
             ? `Lifted Good First Token's pause on ${out.repo}, and put back the pause it took over, for whoever made it to lift.`
             : `Resumed ${out.repo}. Status: ${out.status}.`;
-        return out.delisted == null ? outcome : `${outcome} ${delistingText(out.delisted)}`;
+        if (out.delisted == null) return outcome;
+        if (out.status === 'paused') return `${outcome} ${delistingText(out.delisted)}`;
+        return out.delisted.onDoNotList
+          ? `Resumed ${out.repo}. It stays off the site while its repo is on the do-not-list.`
+          : `Resumed ${out.repo}. ${out.delisted.reason} It stays off the site while GitHub shows it this way, and the next sync pauses it again.`;
       }
       if (out.kind === 'policy_change') {
         return out.decision === 'reject'
