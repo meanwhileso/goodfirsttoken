@@ -196,7 +196,8 @@ export async function seedSampleWork(): Promise<{
 }
 
 // Stores a claim whose PR opened and then merged or closed `daysAgo` days
-// before `now`, as the issue room and the PR job would have left it, once.
+// before `now`, with the work it submitted, as the issue room and the PR job
+// would have left it, once.
 // Its end is marked offered, so no session offers it to the donor, and a
 // closed one's issue isn't due to be read again.
 async function addHistory(sample: SampleHistory, now: number): Promise<boolean> {
@@ -227,6 +228,26 @@ async function addHistory(sample: SampleHistory, now: number): Promise<boolean> 
     claim = next.claim;
   }
   await saveClaim(env.DB, claim, 1);
+  await saveSubmission(env.DB, {
+    claimId: claim.id,
+    source: 'branch',
+    repo: `${sample.person.login}/${sample.project.split('/')[1] ?? ''}`,
+    branch: `goodfirsttoken/issue-${String(sample.issue)}-${claim.id}`,
+    commit: 'd00d'.repeat(10),
+    base: START_COMMIT,
+    diffFrom: START_COMMIT,
+    paths: ['README.md'],
+    title: `Fix #${String(sample.issue)}`,
+    summary: 'A sample fix.',
+    checks: 'Ran the tests.',
+    agent: sample.agent,
+    model: sample.model,
+    additions: 12,
+    deletions: 3,
+    reviewReason: null,
+    submittedAt: opened - MINUTE_MS,
+    clearance: null,
+  });
   await addPr(env.DB, { claimId: claim.id, pr, openedAt: opened });
   await setPrState(env.DB, claim.id, sample.outcome, ended);
   await rereadDone(env.DB, claim.id);

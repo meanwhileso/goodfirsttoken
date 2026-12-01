@@ -5453,9 +5453,9 @@ claims. What it shows is in [brand/brief-website.md](../brand/brief-website.md).
 The homepage's merged this week, a project's top helpers, and a
 [person's page](#a-persons-page) count the same way, with the same rules.
 
-**The views** are four chips over the rows: `this week`, `all time`,
-`by agent`, and `by project`. The page loads all four, and shows this week
-first. Each shows its first 50 rows, and says how many there are past
+**The views** are five chips over the rows: `this week`, `all time`,
+`by agent`, `by model`, and `by project`. The page loads all five, and
+shows this week first. Each shows its first 50 rows, and says how many there are past
 that. It doesn't page.
 
 **What counts**
@@ -5509,6 +5509,24 @@ and its PRs merged. A PR counts for the agent its claim named. The five
 always show, and one with no work yet comes after the rest, with `none
 yet`. Any other agent with work shows too. Own-project work doesn't count
 here.
+
+**By model** ranks models by the PRs merged from claims whose work named
+them, of all time. Each has a bar for its merge rate, and its PRs merged,
+as by agent. A PR counts for the model its claim's latest submit named, so
+a fix after review that names another model moves the PR to it. A claim
+with no submit has no model, and counts here for nothing.
+
+- A model's name is folded for grouping. It is lowercased, a part in
+  brackets at its end is dropped, each run of spaces, dots, underscores,
+  and slashes becomes one hyphen, and a date at its end, like `-20261001`
+  or `-2026-10-01`, is dropped. So `Claude Opus 5.5`, `claude-opus-5-5`,
+  `claude-opus-5-5[1m]`, and `claude-opus-5-5-20261001` are one row, and
+  `claude-opus-5` is another.
+- A model has a row once it has a PR from someone else's project, so a
+  name shows only once its PR is on GitHub. The row shows the name those
+  PRs named most often, the first by sort order on a tie.
+- Own-project work doesn't count here. With no model yet, the view says
+  so.
 
 **By project** ranks projects by the PRs merged from other people's claims
 on them, of all time. Each row shows the people who helped with a merged

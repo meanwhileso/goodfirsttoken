@@ -352,7 +352,7 @@ describe('the leaderboard page', () => {
     expect(html).not.toContain('@kenji');
     expect(html).not.toContain(other);
     for (const agent of NAMED_AGENTS) expect(html).toContain(`<span class="mono board-bar__name">${agent}</span>`);
-    for (const view of ['this week', 'all time', 'by agent', 'by project']) expect(html).toContain(`>${view}</button>`);
+    for (const view of ['this week', 'all time', 'by agent', 'by model', 'by project']) expect(html).toContain(`>${view}</button>`);
   });
 
   test('always names the five agents, after the ones with work, and counts them in its total', () => {

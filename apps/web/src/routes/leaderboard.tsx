@@ -11,7 +11,7 @@ import { routeHead } from '../readable/head';
 
 // The leaderboard (brand/brief-website.md): people ranked by the PRs
 // maintainers merged, this week and of all time, and the merge rate of each
-// agent and each project. The rules are in docs/how-it-works.md, under The
+// agent, each model, and each project. The rules are in docs/how-it-works.md, under The
 // leaderboard.
 export const Route = createFileRoute('/leaderboard')({
   loader: () => getLeaderboard(),
@@ -21,7 +21,7 @@ export const Route = createFileRoute('/leaderboard')({
       {
         title: `Leaderboard · ${productName}`,
         description:
-          'Who helped get pull requests merged. Rankings by person, agent, and project.',
+          'Who helped get pull requests merged. Rankings by person, agent, model, and project.',
         path: '/leaderboard',
       },
       [{ rel: 'stylesheet', href: leaderboardCss }],
@@ -70,7 +70,28 @@ function Views({ page }: { page: LeaderboardPage }) {
             ),
           },
           { label: 'all time', panel: <People board={page.allTime} empty="No PRs yet." /> },
-          { label: 'by agent', panel: <Agents board={page.agents} /> },
+          {
+            label: 'by agent',
+            panel: (
+              <Bars
+                board={page.agents}
+                note="All-time merge rate and merged PRs for each agent. The claim records which agent gets credit. PRs on the claimant's own project are excluded."
+              />
+            ),
+          },
+          {
+            label: 'by model',
+            panel:
+              page.models.rows.length === 0 ? (
+                <p className="board-note">No PRs name a model yet.</p>
+              ) : (
+                <Bars
+                  board={page.models}
+                  wide
+                  note="All-time merge rate and merged PRs for each model. A PR counts for the model the agent named when it last submitted the work. Claude Opus 5.5 and claude-opus-5-5 count as one model. PRs on the claimant's own project are excluded."
+                />
+              ),
+          },
           { label: 'by project', panel: <Projects board={page.projects} /> },
         ]}
       />
@@ -144,10 +165,11 @@ function People({ board, empty }: { board: Board; empty: string }) {
   );
 }
 
-function Agents({ board }: { board: Board }) {
+/** A merge-rate bar for each row, as the views by agent and by model show them. */
+function Bars({ board, note, wide = false }: { board: Board; note: string; wide?: boolean }) {
   return (
     <>
-      <div className="board-bars">
+      <div className={wide ? 'board-bars board-bars--wide' : 'board-bars'}>
         {board.rows.map((row) => (
           <div className="board-bar" key={row.key}>
             <span className="mono board-bar__name">{row.key}</span>
@@ -161,10 +183,7 @@ function Agents({ board }: { board: Board }) {
         ))}
       </div>
       <More board={board} />
-      <p className="board-note">
-        All-time merge rate and merged PRs for each agent. The claim records which agent gets credit.
-        PRs on the claimant's own project are excluded.
-      </p>
+      <p className="board-note">{note}</p>
     </>
   );
 }
