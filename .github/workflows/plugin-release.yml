@@ -1,0 +1,58 @@
+name: Prepare plugin release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: prepare-plugin-release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+      - name: Prepare releases from the latest main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          level=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --head release/plugins --state open \
+            --json labels,isCrossRepository --jq '
+              [.[] | select(.isCrossRepository == false) | .labels[].name] |
+              if index("release:major") then "major" elif index("release:minor") then "minor" else "patch" end')
+          node scripts/plugin-release.mjs prepare "$level"
+          SKILLS_BASE_REF=HEAD node scripts/plugin-release.mjs verify
+      - name: Open or refresh the release PR
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        with:
+          base: main
+          branch: release/plugins
+          delete-branch: true
+          sign-commits: true
+          commit-message: Release the pending plugin changes
+          title: Release the pending plugin changes
+          body: |
+            Review the generated plugins and their versions. Merge to publish them.
+            To request a larger bump, add the release:minor or release:major label
+            and run Prepare plugin release on main again.
+          add-paths: |
+            skill-src/plugins.json
+            plugins
+            skills
+            .claude-plugin

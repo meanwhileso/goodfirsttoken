@@ -23,10 +23,10 @@ pnpm install
 pnpm dev         # the site, at http://localhost:5173, a fake GitHub, and a fake Anthropic API
 pnpm seed        # reset both fakes, and give the running site sample work
 pnpm prototype   # the clickable prototype, at http://localhost:8943
-pnpm check       # lint, typecheck, and a check that the skills match skill-src/
+pnpm check       # lint, typecheck, and a check of the pending skill sources
 pnpm test        # unit tests, the Worker's inside the Workers runtime
 pnpm test:e2e    # browser tests against a production build
-pnpm skills:build  # the skills and plugins, from skill-src/
+pnpm skills:build  # a local installer preview in .skill-preview/
 pnpm skills:run    # the maintain, admin, and give skills' steps, against pnpm dev
 pnpm --filter @goodfirsttoken/web db:migration:new <name>  # a new D1 migration, named for the time
 ```
@@ -52,39 +52,48 @@ http://localhost:5173/sign-in as any sample person. How the pieces fit is in
 
 ## Changing a skill or a plugin
 
-Each skill has one source file in `skill-src/`. Text several skills
-share, like the steps to add the MCP server in each harness, is in
-`skill-src/shared/`, and a skill takes it with a line of its own,
-`{{include <part>}}`. The build writes
-`skills/`, `.claude-plugin/`, and the `skills/` and `.claude-plugin/`
-folders inside each plugin under `plugins/`. It also writes `plugin.json`
-and `mcp.json` in the donor plugin's root for ChatGPT Desktop. The files
-are committed, and CI
-fails when they are not what the build writes. Anything else in a plugin
-folder is written by hand. To release a change:
+Edit the skill in `skill-src/<name>.md`, its shared parts in
+`skill-src/shared/`, or its hook in `skill-src/assets/<plugin>/`. Run
+`pnpm skills:check` and `pnpm test`. Each contributor PR can merge with the
+current published version. The release workflow writes the installable copies.
 
-1. Edit the skill or a shared part in `skill-src/`, or a hand-written file in a plugin
-   folder.
-2. Raise the plugin's version in `skill-src/plugins.json`, once per pull
-   request. Any change under `plugins/<name>/` needs a version higher than
-   main's, and so does a change to the MCP tools its skills use. If main
-   raised it meanwhile, go above main's. `pnpm check` compares with
-   `origin/main` and fails when a plugin changed and its version did not go
-   up. `pnpm skills:check --base <ref>` compares with another commit.
-3. Run `pnpm skills:build`, and commit the source with what it built.
+To try your changes against `pnpm dev`, run
+`GOODFIRSTTOKEN_MCP_URL=http://localhost:5173/mcp pnpm skills:build`, then
+`claude --plugin-dir .skill-preview/plugins/goodfirsttoken`. This builds
+into an ignored preview directory. The browser opens the approval page and
+then the fake GitHub sign-in, where you can choose a sample person.
 
-Claude Code users get the change the next time they update the plugin or
-the marketplace, or automatically if they turned on auto-update for it. The
-higher version is what lets an update find it.
+The release workflow detects changed build output and the MCP tool files
+listed in `scripts/plugin-release.mjs`. If a tool changes behavior through
+another file, add a short note in
+`skill-src/tool-changes/<plugin>/<issue>.md` for each affected plugin.
+Use the issue number or another unique filename. The note stays in Git.
+Only changes since that plugin's last release count.
 
-To try the skills against the MCP server in `pnpm dev`, run
-`GOODFIRSTTOKEN_MCP_URL=http://localhost:5173/mcp pnpm skills:build`. Claude
-Code reads the same variable, so
-`GOODFIRSTTOKEN_MCP_URL=http://localhost:5173/mcp claude --plugin-dir plugins/goodfirsttoken`
-connects the plugin to `pnpm dev` with no build. When the agent connects, the
-browser opens on the site's page to approve it, then on the fake GitHub's
-page, where you pick a sample person. Run `pnpm skills:build` without the
-variable before you commit.
+### Releasing plugins
+
+A push to `main` refreshes one **Release the pending plugin changes** PR.
+A changed plugin gets a patch bump. An unrelated change leaves its version
+alone. To choose a larger bump for the pending plugins, add the
+`release:minor` or `release:major` label to the release PR (create the
+label if needed) and run **Prepare plugin release** on `main` from Actions.
+The workflow keeps that choice as the PR refreshes. Retry the same way.
+
+Review the release diff and merge it when ready. That commit publishes
+the plugin manifests, hooks and standalone skills together. The next server
+deploy reads the donor version from that commit. Until then the server
+continues to report the previous release. To inspect a release locally,
+use a clean checkout with full history and run
+`node scripts/plugin-release.mjs prepare patch`, then
+`SKILLS_BASE_REF=HEAD node scripts/plugin-release.mjs verify`.
+
+The workflow uses the repository's GitHub Actions token. Enable **Allow
+GitHub Actions to create and approve pull requests** in the repository's
+Actions settings. If GitHub asks for approval to run checks on the release
+PR, choose **Approve workflows to run**. If the repository keeps that
+setting off, a maintainer can run the same prepare and verify commands on
+a `release/plugins` branch from the current `main`, commit the generated
+diff and open the release PR themselves.
 
 To check the maintain, admin, and give skills' steps with no model, and no
 tokens spent, run `pnpm seed`, then `pnpm skills:run`, while `pnpm dev`

@@ -5829,8 +5829,8 @@ Good First Token's admins.
   standalone skills, and the admin skill is not among them. Naming a plugin
   skill with `--skill`, or setting `INSTALL_INTERNAL_SKILLS=1`, installs its
   plugin copy too. The admin skill holds nothing secret.
-- A plugin's version goes up with every change to its folder, and never goes
-  down. Claude Code users get a change the next time they update the plugin
+- The release PR assigns each changed plugin one new version for all its
+  pending changes. Merging that PR publishes the installable files. Claude Code users get a change the next time they update the plugin
   or the marketplace, or automatically if they turned on auto-update for it.
   The higher version is what lets an update find the change.
 

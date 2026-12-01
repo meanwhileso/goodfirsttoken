@@ -19,7 +19,7 @@ describe the code as it is.
   no network. It starts a fake GitHub with sample data beside it, and a
   fake of the Anthropic API. `pnpm seed` resets both.
 - `pnpm check` runs lint, typecheck, and `pnpm skills:check`.
-- `pnpm skills:build` builds the skills and plugins from skill-src/.
+- `pnpm skills:build` builds a local installer preview from skill-src/ in .skill-preview/.
 - `pnpm test` runs the unit tests, the Worker's inside the Workers runtime.
 - `pnpm test:e2e` runs the Playwright tests against a production build. Run
   `pnpm exec playwright install chromium` once first.
@@ -46,8 +46,7 @@ describe the code as it is.
   After changing that file, run `pnpm install` or
   `pnpm --filter @goodfirsttoken/web types`, or `pnpm typecheck` fails. Plain
   `wrangler types` writes the wrong variable types.
-- skills/, .claude-plugin/, and the skills/ and .claude-plugin/ folders
-  inside each plugin under plugins/ are generated. Edit skill-src/ and
+- The release PR generates skills/, .claude-plugin/, and plugins/. Edit skill-src/ and
   follow "Changing a skill or a plugin" in CONTRIBUTING.md.
 - Words on the site and in docs, issues, PRs, and commits follow
   brand/voice.md, including "Patterns to cut" and its copy review steps.

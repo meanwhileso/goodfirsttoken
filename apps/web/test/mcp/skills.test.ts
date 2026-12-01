@@ -243,7 +243,7 @@ function refusalsOf(name: string): readonly string[] {
 async function skillAndServer(skill: string) {
   const reader = READERS[skill];
   const text = skills[skill];
-  if (!reader || text === undefined) throw new Error(`The ${skill} skill is missing. Run pnpm skills:build.`);
+  if (!reader || text === undefined) throw new Error(`The ${skill} skill is missing. Check skill-src/.`);
   const served = await servedTo(reader.login);
   const { connect, prose, codeLines } = readSkill(text);
   const calls = codeLines.map((line) => /^([a-z_]+) (\{.*\})$/.exec(line));
@@ -379,7 +379,7 @@ test.each(['give', 'work', 'review'])(
   "the %s skill tells the agent the character limit on submit_work's summary and checks before it submits",
   (skill) => {
     const text = skills[skill];
-    if (text === undefined) throw new Error(`The ${skill} skill is missing. Run pnpm skills:build.`);
+    if (text === undefined) throw new Error(`The ${skill} skill is missing. Check skill-src/.`);
     const submit = (sections(text).get('Submit') ?? '').replace(/\s+/g, ' ');
     const limit = `at most ${MAX_SUBMIT_NOTES.toLocaleString('en-US')} characters`;
     const said = (field: string) => {
@@ -437,7 +437,7 @@ const DONOR_CONTRACT: Record<string, string[]> = {
 
 test.each(['give', 'work', 'review', 'follow'])("the %s skill's Rules hold the whole donor contract", (skill) => {
   const text = skills[skill];
-  if (text === undefined) throw new Error(`The ${skill} skill is missing. Run pnpm skills:build.`);
+  if (text === undefined) throw new Error(`The ${skill} skill is missing. Check skill-src/.`);
   const rules = (sections(text).get('Rules') ?? '').replace(/\s+/g, ' ');
 
   const missing = Object.entries(DONOR_CONTRACT)
@@ -451,7 +451,7 @@ test.each(['give', 'work', 'review'])(
   'the %s skill goes from a submit that waits for review to the PR in the same turn, and reports a PR that fails to open',
   (skill) => {
     const text = skills[skill];
-    if (text === undefined) throw new Error(`The ${skill} skill is missing. Run pnpm skills:build.`);
+    if (text === undefined) throw new Error(`The ${skill} skill is missing. Check skill-src/.`);
     const submit = (sections(text).get('Submit') ?? '').replace(/\s+/g, ' ');
 
     expect(submit).toContain("Show the donor the diff's link in the same turn");
@@ -462,7 +462,7 @@ test.each(['give', 'work', 'review'])(
 
 test("the follow skill checks the donor's login before any write, never rebases, and lets a PR go on past its limits only on the donor's word", () => {
   const text = skills.follow;
-  if (text === undefined) throw new Error('The follow skill is missing. Run pnpm skills:build.');
+  if (text === undefined) throw new Error('The follow skill is missing. Check skill-src/.');
   const part = (heading: string) => (sections(text).get(heading) ?? '').replace(/\s+/g, ' ');
 
   expect(part('Writing as the donor')).toContain(

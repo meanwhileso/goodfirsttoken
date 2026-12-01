@@ -17,7 +17,7 @@ The repo is a pnpm workspace.
 | `scripts/` | The static server behind `pnpm prototype`, the static host's stand-in for the end-to-end tests, the skill build behind `pnpm skills:build`, the deploy scripts, and the check for advisories a pull request adds, with their tests. |
 | `skill-src/` | The one source file per skill, the parts several skills share in `skill-src/shared/`, and each plugin's version and description. Nothing installs from here. |
 | `skills/` | The standalone skills that `npx skills add meanwhileso/goodfirsttoken` installs. Built from `skill-src/`. |
-| `plugins/` | The Claude Code plugins, `goodfirsttoken` and `goodfirsttoken-admin`. Each plugin's `skills/` and `.claude-plugin/` folders are built from `skill-src/`. Anything else in a plugin folder is written by hand. The version rule covers the whole folder. |
+| `plugins/` | The Claude Code plugins, `goodfirsttoken` and `goodfirsttoken-admin`. The release PR builds their manifests, skills, and hooks from source. |
 | `.claude-plugin/marketplace.json` | Makes the repo a Claude Code plugin marketplace that lists both plugins. Built from `skill-src/`. |
 | `.github/workflows/` | CI, and the deploy to staging and production. |
 | `brand/`, `prototype/`, `video/` | The brand docs, the clickable prototype the site is built from, and the launch video source. |
@@ -1303,9 +1303,8 @@ that is taken and against a site that never answers.
 ## Skills and plugins
 
 `scripts/skills.mjs` builds every skill from its one source file.
-`pnpm skills:build` writes the copies. `pnpm skills:check` fails when a
-committed copy is not what the build writes, or when a plugin changed and
-its version did not go up.
+`pnpm skills:build` writes a preview in `.skill-preview/`. Contributor CI
+builds the pending sources. A release PR writes the installable copies.
 
 | Source | Becomes |
 |---|---|
@@ -1341,26 +1340,17 @@ its version did not go up.
   starts the server, so setting the variable points an installed plugin at
   another server. Building with the variable set writes copies for that
   server, such as `http://localhost:5173/mcp` for `pnpm dev`.
-  `pnpm skills:check` always compares with a production build, so those
-  copies fail CI.
-- **Versions.** Each plugin's version is in `skill-src/plugins.json`.
-  `pnpm skills:check` compares every file under `plugins/<name>/` with the
-  same files at a base commit, read with `git show`. An added or removed
-  file counts, and files git ignores are left out. When anything differs,
-  the version must be higher than the one the base published. A lower
-  version always fails. A plugin the base doesn't have can start at any
-  version. The rule covers hand-written files in a plugin folder, like a
-  hook, as well as built ones.
-- **The base** is `origin/main`, or the ref given with `--base <ref>` or
-  `SKILLS_BASE_REF`. A base that can't be found fails the check. Because the
-  base is the branch the work merges into, one raise covers every later
-  change in the same pull request.
-- **In CI** the `test` job checks out two commits and compares with
-  `HEAD^1`. For a pull request, the checkout is GitHub's merge commit, so
-  `HEAD^1` is the base branch's tip. On a push to main, `HEAD^1` is the
-  previous main, which holds for a squash merge and for a merge commit. A
-  rebase merge of a pull request with several commits compares only its
-  last commit, so it can fail on main after passing on the pull request.
+  Release validation always builds with the production URL.
+- **Versions.** The release workflow compares a production build at the
+  published versions with the files on main. For each plugin it also checks
+  changes to its MCP tools since the commit that last published its
+  manifest. The release PR updates `skill-src/plugins.json` and rebuilds
+  every installer from those versions. The server reads the donor version
+  from that same file. See [Releasing plugins](../CONTRIBUTING.md#releasing-plugins)
+  for the maintainer steps.
+- **In CI** contributor PRs build their sources and leave the published files
+  intact. The release PR checks its outputs and version increases against
+  the base of the proposed merge.
 - **The admin plugin** lists `goodfirsttoken` as a dependency and has no MCP
   server of its own. Installing it installs the donor plugin too, so an admin
   connects to the server once.
@@ -1373,9 +1363,8 @@ together.
 
 - **`apps/web/test/mcp/skills.test.ts`** reads each skill as the plugins
   carry it, built with its shared parts in place, which `vitest.config.ts`
-  reads in Node from `plugins/*/skills/` and passes in as `TEST_SKILLS`.
-  `pnpm skills:check` fails when those differ from what `skill-src/`
-  builds. It connects the agent of the person the skill is for, a sample
+  builds in memory from `skill-src/` and passes in as `TEST_SKILLS`.
+  The test connects the agent of the person the skill is for, a sample
   donor for give, work, review, and follow, a maintainer with no admin role for
   maintain, and the sample admin for admin, and lists that
   agent's tools from the server with their schemas. The tools a skill calls
@@ -1551,8 +1540,8 @@ person's agent. No model runs, so it spends no tokens.
 
 ### The token hook
 
-`plugins/goodfirsttoken/hooks/` holds the plugin's one hook, written by
-hand, so the version rule covers it. The rules are under
+`skill-src/assets/goodfirsttoken/hooks/` holds the source for the hook
+published in `plugins/goodfirsttoken/hooks/`. The rules are under
 [Skills and plugins](how-it-works.md#skills-and-plugins).
 
 | File | What it does |
@@ -4877,7 +4866,7 @@ checksum come from different places.
 
 | Job | What it runs |
 |---|---|
-| `test` | `pnpm test`, then `pnpm skills:check` with `HEAD^1` as the base |
+| `test` | `pnpm test`, then validate contributor sources or the proposed release against the merge base |
 | `lint` | `pnpm lint`: ESLint with type-aware rules from typescript-eslint |
 | `typecheck` | `pnpm typecheck` |
 | `e2e` | `pnpm test:e2e` in Chromium, keeping the report and traces when it fails |
