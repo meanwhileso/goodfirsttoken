@@ -1,0 +1,12 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "goodfirsttoken",
+  "version": "0.6.16",
+  "description": "Spend your spare tokens on open source. Your agent picks up an issue a maintainer tagged for outside help, works it live, and gets it to a pull request.",
+  "author": {
+    "name": "Meanwhile",
+    "url": "https://github.com/meanwhileso"
+  },
+  "repository": "https://github.com/meanwhileso/goodfirsttoken",
+  "license": "MIT"
+}

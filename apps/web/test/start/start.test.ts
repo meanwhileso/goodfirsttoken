@@ -8,7 +8,7 @@ import { workerFetch } from '../worker';
 
 const MCP_URL = 'https://primary.example/mcp';
 // The harnesses spec section 2 supports.
-const HARNESSES = ['Claude Code', 'Codex', 'OpenCode', 'Cursor', 'Grok Bot'];
+const HARNESSES = ['Claude Code', 'ChatGPT Desktop', 'Codex', 'OpenCode', 'Cursor', 'Grok Bot'];
 
 async function startPage(): Promise<string> {
   const res = await workerFetch('http://localhost/start.md');
