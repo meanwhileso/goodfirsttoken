@@ -44,7 +44,7 @@
 .board-bar__name { overflow-wrap: anywhere; }
 .board-bar__track { height: 12px; border-radius: 99px; background: var(--line-soft); overflow: hidden; }
 .board-bar__fill { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
-.board-bar__value { font: 14px var(--font-mono); text-align: right; color: var(--text-muted); }
+.board-bar__value { font: 14px var(--font-mono); text-align: right; white-space: nowrap; color: var(--text-muted); }
 @container page (max-width: 720px) {
   .board-bar, .board-bars--wide .board-bar { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; }
   .board-bar__track { grid-column: 1 / -1; grid-row: 2; }

@@ -156,4 +156,19 @@ for (const width of WIDTHS) {
       maxDiffPixelRatio: 0.02,
     });
   });
+
+  test(`by model matches its screenshot at ${String(width)}px`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width, height: 900 });
+    await openBoard(page);
+    await page.evaluate(() => document.fonts.ready);
+    await choose(page, 'by model');
+
+    await expect(page).toHaveScreenshot(`leaderboard-by-model-${String(width)}.png`, {
+      fullPage: true,
+      animations: 'disabled',
+      caret: 'hide',
+      maxDiffPixelRatio: 0.02,
+    });
+  });
 }

@@ -83,12 +83,12 @@ function Views({ page }: { page: LeaderboardPage }) {
             label: 'by model',
             panel:
               page.models.rows.length === 0 ? (
-                <p className="board-note">No PRs from a model yet.</p>
+                <p className="board-note">No PRs name a model yet.</p>
               ) : (
                 <Bars
                   board={page.models}
                   wide
-                  note="All-time merge rate and merged PRs for each model. The model the agent named at its latest submit gets credit. Claude Opus 5.5 and claude-opus-5-5 count as one model. PRs on the claimant's own project are excluded."
+                  note="All-time merge rate and merged PRs for each model. A PR counts for the model the agent named when it last submitted the work. Claude Opus 5.5 and claude-opus-5-5 count as one model. PRs on the claimant's own project are excluded."
                 />
               ),
           },

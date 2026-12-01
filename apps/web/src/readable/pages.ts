@@ -376,11 +376,11 @@ export function leaderboardMarkdown(origin: string, page: LeaderboardPage | { st
     "All-time merge rate and merged PRs for each agent. The claim records which agent gets credit. PRs on the claimant's own project are excluded.",
     '## By model',
     ...(page.models.rows.length === 0
-      ? ['No PRs from a model yet.']
+      ? ['No PRs name a model yet.']
       : [
           list(page.models.rows.map((row) => `${text(row.key)}: merge rate ${formatRate(row.mergeRate)}, ${n(row.merged)} merged`)),
           firstOf(page.models),
-          "All-time merge rate and merged PRs for each model. The model the agent named at its latest submit gets credit. Claude Opus 5.5 and claude-opus-5-5 count as one model. PRs on the claimant's own project are excluded.",
+          "All-time merge rate and merged PRs for each model. A PR counts for the model the agent named when it last submitted the work. Claude Opus 5.5 and claude-opus-5-5 count as one model. PRs on the claimant's own project are excluded.",
         ]),
     '## By project',
     ...(page.projects.rows.length === 0
