@@ -108,3 +108,33 @@ test('an admin rejects a registration only with a reason, approves another, and 
   await expect(page.getByText('No registrations waiting.')).toBeVisible();
   await expect(page.getByRole('article', { name: CLI })).toBeVisible();
 });
+
+const LEDGER = 'sample-owner/sample-ledger';
+const BUNDLER = 'sample-owner/sample-bundler';
+
+test('an admin resumes a pause the sync made, and lists a project from its new policy, and each leaves the queue', async ({ page }) => {
+  await devSignIn(page, 'sample-admin');
+  await adminLink(page).click();
+  await page.waitForURL((url) => url.pathname === '/admin');
+
+  // The sync delisted the project, so the item says why and shows nothing from its repo.
+  const pause = page.getByRole('article', { name: LEDGER });
+  await expect(pause.getByText(`${LEDGER} is archived on GitHub.`).first()).toBeVisible();
+  await expect(pause.getByText('Nothing read from its repo shows here.')).toBeVisible();
+  const kept = pause.getByLabel('reason, needed to keep it paused');
+  await pause.getByRole('button', { name: 'Keep paused' }).click();
+  expect(await kept.evaluate((field: HTMLTextAreaElement) => field.validity.valueMissing)).toBe(true);
+  await pause.getByRole('button', { name: 'Resume' }).click();
+  await expect(page.getByRole('status')).toContainText(`Resumed ${LEDGER}. Status: approved.`);
+  await expect(page.getByRole('article', { name: LEDGER })).toHaveCount(0);
+  await expect(page.getByText('No pauses waiting.')).toBeVisible();
+
+  // The crawler reads the listed project's docs differently now.
+  const change = page.getByRole('article', { name: BUNDLER });
+  await expect(change.getByText('AI help is fine. Write the PR description yourself.')).toBeVisible();
+  await expect(change.getByText('AI help is fine on issues a maintainer labeled. Write the PR description yourself.')).toBeVisible();
+  await change.getByRole('button', { name: 'List from its new policy' }).click();
+  await expect(page.getByRole('status')).toContainText(`Listed ${BUNDLER} from its new policy.`);
+  await expect(page.getByRole('article', { name: BUNDLER })).toHaveCount(0);
+  await expect(page.getByText('No policy changes waiting.')).toBeVisible();
+});

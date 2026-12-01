@@ -19,7 +19,9 @@ import {
   getWaitingRemoval,
   keepModelReading,
   listIssues,
+  addPolicyChange,
   savePerson,
+  setProjectStatus,
 } from '../../src/db';
 import { Browser, ORIGIN, location, signIn, startGitHub } from '../auth/helpers';
 import { emptyDatabase } from '../db/helpers';
@@ -610,5 +612,188 @@ describe("maintainers' requests to be removed on /admin", () => {
     expect(answer.status).toBe(404);
     expect(await getWaitingRemoval(env.DB, HARBOR)).toMatchObject({ reason });
     expect(await getDoNotListEntry(env.DB, HARBOR)).toBeNull();
+  });
+});
+
+describe('pauses and policy changes on /admin', () => {
+  const OLD = {
+    quote: 'Agents are welcome on every issue.',
+    url: `https://github.com/${BUNDLER}/blob/main/AGENTS.md`,
+    tier: 'invites_agents',
+  } as const;
+  const NEW = {
+    quote: 'Agents may take issues that a maintainer labeled.',
+    url: `https://github.com/${BUNDLER}/blob/main/CONTRIBUTING.md`,
+    tier: 'allows_with_conditions',
+  } as const;
+  const BAN_REASON = 'Its docs now say agent pull requests are not welcome.';
+  const facts = () => ({ stars: 10, createdAt: Date.now() - 86_400_000, pushedAt: Date.now(), ownerCreatedAt: Date.now() - 86_400_000 });
+
+  /** BUNDLER listed from its policy, as the crawler lists a find. */
+  async function listed(): Promise<void> {
+    await savePerson(env.DB, { githubId: 1010, login: 'sample-admin' }, Date.now());
+    await createProject(
+      env.DB,
+      { repo: BUNDLER, status: 'approved', source: 'policy', policy: OLD, settings: { tags: ['help wanted'] }, addedBy: 1010 },
+      Date.now(),
+    );
+  }
+
+  /** BUNDLER paused by Good First Token, as the sync or the crawler pauses it. */
+  async function pausedByUs(): Promise<void> {
+    await listed();
+    await setProjectStatus(env.DB, BUNDLER, { status: 'paused', reason: BAN_REASON, changedBy: null }, Date.now());
+  }
+
+  /** The queue item ID in the form of BUNDLER's item, whose ID starts with `prefix`. */
+  function idOf(html: string, prefix: string): string {
+    const id = new RegExp(`name="id" value="(${prefix}_[\\w-]+)"`).exec(html)?.[1];
+    if (!id) throw new Error(`the page has no ${prefix} form`);
+    return id;
+  }
+
+  /** The HTML of one section of the queue, by its label. */
+  function sectionOf(html: string, label: string): string {
+    const start = html.indexOf(`aria-label="${label}"`);
+    if (start < 0) throw new Error(`the page has no ${label} section`);
+    return html.slice(start, html.indexOf('</section>', start));
+  }
+
+  /** What the sync leaves when GitHub shows the repo archived. */
+  async function delist(): Promise<void> {
+    await env.DB.prepare(
+      'INSERT INTO issue_syncs (project, delisted, delisted_at, repos_read_at) VALUES (?, ?, ?, ?)',
+    )
+      .bind(BUNDLER, `${BUNDLER} is archived on GitHub.`, Date.now() - 3_600_000, Date.now() - 60_000)
+      .run();
+  }
+
+  test('a pause Good First Token made shows with its reason, and resuming it makes the project approved again', async () => {
+    await pausedByUs();
+    const browser = await signedIn('sample-admin');
+
+    const html = await (await browser.fetch('/admin')).text();
+    const answer = await back(browser, await browser.post('/admin', { action: 'decide', id: idOf(html, 'pause'), decision: 'approve' }));
+
+    expect(html).toContain('aria-label="paused by Good First Token"');
+    expect(html).toContain(BAN_REASON);
+    expect(answer).toContain(`Resumed ${BUNDLER}. Status: approved.`);
+    expect(answer).toContain('No pauses waiting.');
+    expect(await getProject(env.DB, BUNDLER)).toMatchObject({ status: 'approved' });
+  });
+
+  test('resuming the pause of a delisted project says the page stays gone', async () => {
+    await pausedByUs();
+    await delist();
+    const browser = await signedIn('sample-admin');
+    const id = idOf(await (await browser.fetch('/admin')).text(), 'pause');
+
+    const answer = await back(browser, await browser.post('/admin', { action: 'decide', id, decision: 'approve' }));
+
+    expect(answer).toContain(`Resumed ${BUNDLER}. Status: approved.`);
+    expect(answer).toContain('A resume doesn&#x27;t bring it back.');
+  });
+
+  test('keeping a pause needs a reason, and with one the project stays paused as the admin\'s own pause', async () => {
+    await pausedByUs();
+    const browser = await signedIn('sample-admin');
+    const id = idOf(await (await browser.fetch('/admin')).text(), 'pause');
+
+    const refused = await back(browser, await browser.post('/admin', { action: 'decide', id, decision: 'reject' }));
+    const kept = await back(browser, await browser.post('/admin', { action: 'decide', id, decision: 'reject', reason: 'The ban stands.' }));
+
+    expect(refused).toContain('Nothing changed. A rejection needs a reason.');
+    expect(refused).toContain(BAN_REASON);
+    expect(kept).toContain(`Kept ${BUNDLER} paused, as your pause.`);
+    expect(kept).toContain('No pauses waiting.');
+    expect(await getProject(env.DB, BUNDLER)).toMatchObject({ status: 'paused', statusReason: 'The ban stands.', statusChangedBy: 1010 });
+  });
+
+  test('a pause of a project the sync delisted shows why, and nothing read from its repo', async () => {
+    await pausedByUs();
+    await delist();
+    const browser = await signedIn('sample-admin');
+
+    const html = await (await browser.fetch('/admin')).text();
+
+    expect(html).toContain(`${BUNDLER} is archived on GitHub.`);
+    expect(html).toContain('Nothing read from its repo shows here.');
+    expect(sectionOf(html, 'paused by Good First Token')).not.toContain(OLD.quote);
+  });
+
+  test('a policy change shows the listed policy beside the new one, and approving lists the project from the new policy with the tier confirmed', async () => {
+    await listed();
+    await addPolicyChange(env.DB, { repo: BUNDLER, facts: facts(), policy: NEW, sources: [], aiSentences: [], moreAiSentences: 0 }, Date.now());
+    const browser = await signedIn('sample-admin');
+
+    const html = await (await browser.fetch('/admin')).text();
+    const answer = await back(
+      browser,
+      await browser.post('/admin', { action: 'decide', id: idOf(html, 'pchg'), decision: 'approve', tier: 'invites_agents' }),
+    );
+
+    expect(html).toContain('aria-label="policy changes"');
+    expect(html).toContain(OLD.quote);
+    expect(html).toContain(NEW.quote);
+    expect(answer).toContain(`Listed ${BUNDLER} from its new policy.`);
+    expect(answer).toContain('No policy changes waiting.');
+    expect(await getProject(env.DB, BUNDLER)).toMatchObject({
+      status: 'approved',
+      policy: { quote: NEW.quote, url: NEW.url, tier: 'invites_agents' },
+    });
+  });
+
+  test('rejecting a policy change needs a reason, and with one the listing stays as it was', async () => {
+    await listed();
+    await addPolicyChange(env.DB, { repo: BUNDLER, facts: facts(), policy: NEW, sources: [], aiSentences: [], moreAiSentences: 0 }, Date.now());
+    const browser = await signedIn('sample-admin');
+    const id = idOf(await (await browser.fetch('/admin')).text(), 'pchg');
+
+    const refused = await back(browser, await browser.post('/admin', { action: 'decide', id, decision: 'reject' }));
+    const kept = await back(browser, await browser.post('/admin', { action: 'decide', id, decision: 'reject', reason: 'Not a change.' }));
+
+    expect(refused).toContain('Nothing changed. A rejection needs a reason.');
+    expect(kept).toContain(`Kept the listing of ${BUNDLER} as it was.`);
+    expect(kept).toContain('No policy changes waiting.');
+    expect(await getProject(env.DB, BUNDLER)).toMatchObject({ policy: { quote: OLD.quote, tier: 'invites_agents' } });
+  });
+
+  test('a policy change whose docs give no policy can only be rejected', async () => {
+    await listed();
+    await addPolicyChange(env.DB, { repo: BUNDLER, facts: facts(), policy: null, sources: [], aiSentences: [], moreAiSentences: 0 }, Date.now());
+    const browser = await signedIn('sample-admin');
+
+    const html = await (await browser.fetch('/admin')).text();
+    const approved = await back(browser, await browser.post('/admin', { action: 'decide', id: idOf(html, 'pchg'), decision: 'approve' }));
+
+    expect(html).toContain('read no policy in its docs now that welcomes AI help.');
+    expect(html).not.toContain('List from its new policy');
+    expect(approved).toContain('so there is none to list it from.');
+    expect(await getProject(env.DB, BUNDLER)).toMatchObject({ policy: { quote: OLD.quote } });
+  });
+
+  test('a policy change of a project the sync delisted shows why, and neither policy', async () => {
+    await listed();
+    await addPolicyChange(env.DB, { repo: BUNDLER, facts: facts(), policy: NEW, sources: [], aiSentences: [], moreAiSentences: 0 }, Date.now());
+    await delist();
+    const browser = await signedIn('sample-admin');
+
+    const html = await (await browser.fetch('/admin')).text();
+
+    expect(sectionOf(html, 'policy changes')).toContain(`${BUNDLER} is archived on GitHub.`);
+    expect(sectionOf(html, 'policy changes')).not.toContain(OLD.quote);
+    expect(html).not.toContain(NEW.quote);
+  });
+
+  test("someone who isn't an admin can't decide a pause or a policy change", async () => {
+    await pausedByUs();
+    const admin = await signedIn('sample-admin');
+    const id = idOf(await (await admin.fetch('/admin')).text(), 'pause');
+    const maintainer = await signedIn('octo-maintainer');
+
+    const answer = await maintainer.post('/admin', { action: 'decide', id, decision: 'approve' });
+
+    expect(answer.status).toBe(404);
+    expect(await getProject(env.DB, BUNDLER)).toMatchObject({ status: 'paused' });
   });
 });

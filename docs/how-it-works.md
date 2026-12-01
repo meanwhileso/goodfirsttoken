@@ -1749,9 +1749,8 @@ remove projects at their maintainers' request, and add repos to the
 crawler's seed list, from their agent with seven tools listed only for
 admins, or from the [admin pages](#the-admin-pages). Both go through the
 same actions, so the rules below hold for both. The pages have no form for
-pausing or the seed list yet, remove a repo only from a request to be
-removed, and don't show the pauses and policy changes that wait in the
-queue.
+pausing or the seed list yet, and remove a repo only from a request to be
+removed.
 
 - Every action first checks the caller's admin permission, under
   [Permissions](#permissions), before it reads or writes anything. Anyone
@@ -2124,17 +2123,27 @@ is in [brand/brief-website.md](../brand/brief-website.md).
   `/_serverFn/`, which anyone can call, and it gives the same nothing.
 - The nav links `/admin` for admins only.
 - The page shows the maintainers' requests to be removed, the crawler's
-  finds, and the registrations waiting, each with the repo's facts from
-  GitHub, read with the token from the admin's
+  finds, the registrations waiting, the pauses Good First Token made, and
+  the policy changes, each with the repo's facts from GitHub when the
+  queue has them, read with the token from the admin's
   own sign-in on the site. When GitHub doesn't answer about a repo, its
   item says so, and to load the page again. When GitHub no longer takes
   that token, the queue shows no facts, a form that asks GitHub changes
   nothing, and the page says to sign in again. Beside them are
   the projects listed from a policy, a form to list one by hand, and the
   blocked donors, with a form to block one and a button to lift each block.
-- It doesn't show the pauses and policy changes in the queue yet. The
-  admin's agent reads them with `admin_queue`, under
-  [The admin queue](#the-admin-queue).
+- A pause shows its reason, which its maintainers read, the pause it took
+  over when it did, and the line the crawler read as a ban and the
+  sentences that name AI when the crawler made it. Resume lifts it, and
+  Keep paused keeps it as the admin's own pause and needs a reason, as
+  `admin_decide` does. A policy change shows the policy the project is
+  listed from beside the one its docs give now, why it was sent, and what
+  the crawler or the model reader read. Its form takes the tier, and
+  List from its new policy lists the project from the new policy, keeping
+  its settings, as `admin_decide` does. Keep the listing needs a reason. A
+  change whose docs give no policy has no list button. While the sync has
+  the project delisted, the item shows why and shows nothing read from its
+  repo, as the queue does.
 - It shows the queue a page at a time, as `admin_queue` does, of the kinds
   it shows, with the same bound on items and calls to GitHub, and says how
   many more wait. Each section counts the items it shows on this page.
@@ -5714,7 +5723,9 @@ GitHub fake's sample people and its made-up repos under `sample-owner`.
   `sample-owner/sample-bundler` is listed from its AI policy by
   `sample-admin`, quoting the CONTRIBUTING file of the GitHub fake's repo,
   and the rest are registered by their maintainers. It puts a crawler find
-  in the admin queue. Then it makes the sample
+  in the admin queue, a policy change for `sample-owner/sample-bundler`, and
+  a pause for `sample-owner/sample-ledger`, which the sync delisted as
+  archived and paused for Good First Token. The ledger has no page. Then it makes the sample
   claims through their issue rooms, with a line each, so their events reach
   the feeds as real ones do. Five of the claims open a PR that merges at
   once, so they count as merged in the week they were seeded.

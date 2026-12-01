@@ -152,6 +152,30 @@ export const WORK_ONLY_PROJECTS: SampleProject[] = [
   },
 ];
 
+/**
+ * A project the sync delisted while it was approved, which it paused for
+ * Good First Token, so it waits for an admin. It has no page. The reason is
+ * the sync's own words for an archived repo.
+ */
+export const SAMPLE_PAUSED_PROJECT = {
+  repo: 'sample-owner/sample-ledger',
+  tags: ['help wanted'],
+  addedBy: SAMPLE_PEOPLE.sampleMaintainer,
+} as const;
+
+/**
+ * A listed project whose docs read differently now, in the admin queue:
+ * the policy the crawler reads in them, beside the one it is listed from.
+ */
+export const SAMPLE_POLICY_CHANGE = {
+  repo: 'sample-owner/sample-bundler',
+  policy: {
+    quote: 'AI help is fine on issues a maintainer labeled. Write the PR description yourself.',
+    path: 'CONTRIBUTING.md',
+    tier: 'allows_with_conditions',
+  },
+} as const;
+
 export interface SampleClaim {
   person: SamplePerson;
   agent: string;

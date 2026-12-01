@@ -514,7 +514,7 @@ function renderPause(item: QueueItem): string {
 }
 
 /** Why the model reader sent a policy change, when it isn't that the policy reads differently. */
-function changeWhyNote(item: QueueItem): string | false {
+export function changeWhyNote(item: { changeWhy?: QueueItem['changeWhy'] | undefined }): string | false {
   if (item.changeWhy === 'ban_unconfirmed') {
     return "The model reader read a move into a ban that it could not confirm: the ban's line didn't check out in the file, its two tiers disagreed, or a second reading of the same docs didn't agree. The listing stays live while you read its docs. Pause it if they ban AI help.";
   }

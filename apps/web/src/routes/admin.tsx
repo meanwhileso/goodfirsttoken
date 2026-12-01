@@ -1,6 +1,8 @@
 import {
   ADMIN_QUEUE_PAGE,
+  changeWhyNote,
   crawlPriorityReasonText,
+  delistingText,
   doNotListNote,
   moreRemovalsWithdrawnNote,
   productName,
@@ -247,9 +249,10 @@ function Steering({ item }: { item: QueueItem }) {
 function ModelReading({ item }: { item: QueueItem }) {
   const reading = item.modelReading;
   if (!reading) return null;
+  const made = item.kind === 'policy_change' ? 'this policy change' : 'this find';
   const label =
     item.madeBy === 'model'
-      ? `the model reader's reading, which made this find${item.rulesTier == null ? "" : `. The crawler's rules read the same docs as ${READING_TIERS[item.rulesTier]}`}`
+      ? `the model reader's reading, which made ${made}${item.rulesTier == null ? "" : `. The crawler's rules read the same docs as ${READING_TIERS[item.rulesTier]}`}`
       : `the model reader's reading of the same docs, in shadow, before the model decided. The rules' reading is the one acted on`;
   return (
     <Block label={label}>
@@ -511,6 +514,160 @@ function Removal({ item, now, signInAgain }: { item: QueueItem; now: number; sig
           <Button type="submit" variant="danger">
             Remove
           </Button>
+        </div>
+      </form>
+    </article>
+  );
+}
+
+/** The quoted policy of a listing or a find, with its link. */
+function PolicyQuote({ policy }: { policy: NonNullable<QueueItem['policy']> }) {
+  return (
+    <Quote>
+      &ldquo;{policy.quote}&rdquo;{' '}
+      <a className="mono small" href={policy.url}>
+        {policy.url.replace(/^https:\/\//, '')}
+      </a>
+    </Quote>
+  );
+}
+
+/**
+ * A project Good First Token paused on its own, from the sync or the policy
+ * crawler. Its reason is the one its maintainers read. While the sync has the
+ * project delisted, nothing read from its repo shows.
+ */
+function Pause({ item, now }: { item: QueueItem; now: number }) {
+  const titleId = useId();
+  const pause = item.pause;
+  return (
+    <article className="admin-item" aria-labelledby={titleId}>
+      <div className="stack" style={{ '--gap': '6px' } as CSSProperties}>
+        <h3 id={titleId} className="admin-item__repo">
+          {item.repo}
+        </h3>
+        <span className="mono small muted">paused by Good First Token {span(item.requestedAt, now)} ago</span>
+      </div>
+      <p className="small">Only an admin can resume it.</p>
+      {pause?.reason != null && (
+        <Block label="its reason, which its maintainers read">
+          <p className="admin-item__note">{pause.reason}</p>
+        </Block>
+      )}
+      {pause?.delisted != null && <p className="admin-item__warning">{`${delistingText(pause.delisted)} Nothing read from its repo shows here.`}</p>}
+      {pause?.tookOver != null && (
+        <p className="small">
+          {`It took over a pause @${pause.tookOver.by} made ${span(pause.tookOver.at, now)} ago, `}
+          {pause.tookOver.reason === null ? 'with no reason' : `with their reason, in their own words: ${JSON.stringify(pause.tookOver.reason)}`}
+          . Approving it puts that pause back, for them to lift.
+        </p>
+      )}
+      <DoNotListNote item={item} />
+      {pause?.ban != null && (
+        <Block label="the line the policy crawler read as a ban, from the repo's files">
+          <span className="mono small muted">{pause.ban.path}</span>
+          {pause.ban.line === null ? <p className="small muted">The line is blank.</p> : <Quote>{pause.ban.line}</Quote>}
+          <a className="mono small" href={pause.ban.url}>
+            {pause.ban.url.replace(/^https:\/\//, '')}
+          </a>
+        </Block>
+      )}
+      <AiSentences item={item} />
+      {item.policy && (
+        <Block label="listed from its policy">
+          <PolicyQuote policy={item.policy} />
+        </Block>
+      )}
+      <form method="post" action={ADMIN_PATH}>
+        <input type="hidden" name="action" value="decide" />
+        <input type="hidden" name="id" value={item.id} />
+        <ReasonField label="reason, needed to keep it paused" placeholder="Why it stays paused. Its maintainers read this." />
+        <div className="cluster admin-item__buttons">
+          <Button type="submit" variant="danger" name="decision" value="reject">
+            Keep paused
+          </Button>
+          <Button type="submit" variant="primary" name="decision" value="approve" formNoValidate>
+            Resume
+          </Button>
+        </div>
+      </form>
+    </article>
+  );
+}
+
+/**
+ * A listing whose policy the crawler reads differently now, beside the policy
+ * it is listed from. While the sync has the project delisted, nothing read
+ * from its repo shows. A change whose docs give no policy has none to list
+ * the project from, so it can only be rejected.
+ */
+function PolicyChange({ item, now, signInAgain }: { item: QueueItem; now: number; signInAgain: boolean }) {
+  const titleId = useId();
+  const tierId = useId();
+  const change = item.change;
+  const delisted = change?.delisted ?? null;
+  const why = changeWhyNote(item);
+  return (
+    <article className="admin-item" aria-labelledby={titleId}>
+      <div className="stack" style={{ '--gap': '6px' } as CSSProperties}>
+        <h3 id={titleId} className="admin-item__repo">
+          {item.repo}
+        </h3>
+        <span className="mono small muted">
+          read {span(item.requestedAt, now)} ago{change ? ` · the project is ${change.status} while it waits` : ''}
+        </span>
+      </div>
+      <Facts item={item} now={now} signInAgain={signInAgain} />
+      {delisted !== null && <p className="admin-item__warning">{`${delistingText(delisted)} Nothing read from its repo shows here.`}</p>}
+      <DoNotListNote item={item} />
+      {why !== false && <p className="small">{why}</p>}
+      <Steering item={item} />
+      {delisted === null && (
+        <>
+          <Block label="listed from now">
+            {change?.listed ? <PolicyQuote policy={change.listed} /> : <p className="small muted">It is not listed from a policy now.</p>}
+          </Block>
+          <Block label="its docs now">
+            {item.policy ? (
+              <PolicyQuote policy={item.policy} />
+            ) : (
+              <p className="small muted">
+                {item.madeBy === 'model'
+                  ? 'The model reader read no policy in its docs now that welcomes AI help.'
+                  : "The crawler's rules read no policy in its docs now that welcomes AI help."}
+              </p>
+            )}
+          </Block>
+        </>
+      )}
+      <Sources item={item} />
+      <AiSentences item={item} />
+      <ModelReading item={item} />
+      <Block label="its settings now, which approving keeps">
+        <SettingsBadges settings={item.settings} />
+      </Block>
+      <form method="post" action={ADMIN_PATH}>
+        <input type="hidden" name="action" value="decide" />
+        <input type="hidden" name="id" value={item.id} />
+        {item.policy && (
+          <div className="admin-field">
+            <label htmlFor={tierId}>tier</label>
+            <select id={tierId} name="tier" className="admin-select" defaultValue={item.policy.tier}>
+              <option value="invites_agents">invites agents</option>
+              <option value="allows_with_conditions">allows with conditions</option>
+            </select>
+          </div>
+        )}
+        <ReasonField label="reason, needed to keep the listing as it is" placeholder="Why the listing stays as it is." />
+        <div className="cluster admin-item__buttons">
+          <Button type="submit" variant="danger" name="decision" value="reject">
+            Keep the listing
+          </Button>
+          {item.policy && (
+            <Button type="submit" variant="primary" name="decision" value="approve" formNoValidate>
+              List from its new policy
+            </Button>
+          )}
         </div>
       </form>
     </article>
@@ -791,6 +948,32 @@ function Admin() {
                 <SectionItems page={page} kind="registration" count={page.registrations.length} none="No registrations waiting.">
                   {page.registrations.map((item) => (
                     <Registration key={item.id} item={item} now={page.now} signInAgain={page.signInAgain} />
+                  ))}
+                </SectionItems>
+              </section>
+              <section className="stack" aria-label="paused by Good First Token">
+                <div className="rail__head">
+                  <Marker as="h2" count={sectionCount(page, 'pause', page.pauses.length)}>
+                    pauses
+                  </Marker>
+                  <span className="mono small faint">paused by Good First Token, and only an admin can resume them</span>
+                </div>
+                <SectionItems page={page} kind="pause" count={page.pauses.length} none="No pauses waiting.">
+                  {page.pauses.map((item) => (
+                    <Pause key={item.id} item={item} now={page.now} />
+                  ))}
+                </SectionItems>
+              </section>
+              <section className="stack" aria-label="policy changes">
+                <div className="rail__head">
+                  <Marker as="h2" count={sectionCount(page, 'policy_change', page.policyChanges.length)}>
+                    policy changes
+                  </Marker>
+                  <span className="mono small faint">their docs read differently now</span>
+                </div>
+                <SectionItems page={page} kind="policy_change" count={page.policyChanges.length} none="No policy changes waiting.">
+                  {page.policyChanges.map((item) => (
+                    <PolicyChange key={item.id} item={item} now={page.now} signInAgain={page.signInAgain} />
                   ))}
                 </SectionItems>
               </section>

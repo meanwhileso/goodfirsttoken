@@ -114,6 +114,7 @@ export type { Audience, ToolSpec } from './spec';
 export { audiences } from './spec';
 export {
   ADMIN_QUEUE_PAGE,
+  changeWhyNote,
   doNotListNote,
   moreRemovalsWithdrawnNote,
   queuePlaceText,
@@ -125,5 +126,5 @@ export {
 export { MAX_ANSWERS, MAX_PR_DESCRIPTION } from './donor';
 export type { Suggestion } from './donor';
 export type { QueuePlace } from './admin';
-export { claimStateLabel } from './shared';
+export { claimStateLabel, delistingText } from './shared';
 export type { ClaimSummary, Delisting, FollowUp, ReadInPart } from './shared';
