@@ -4,8 +4,8 @@ Every product rule Good First Token follows, as the code does it today. The
 plan for what comes next is in [specs/v1.md](specs/v1.md). When a piece of the
 plan is built, its rules move here in the same pull request.
 
-Nothing is live yet. The site serves the homepage, the projects list, each
-project's page, each issue's page, sign-in with GitHub, the signed-in
+The site serves the homepage, the projects list, each project's page, each
+issue's page, sign-in with GitHub, the signed-in
 person's review queue at `/me`, the page for maintainers at `/maintainers`,
 the MCP server's sign-in for agents with the donor's tools, the maintainer's
 tools, and the admins' tools, with views for hosts that support MCP Apps,
