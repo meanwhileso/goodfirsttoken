@@ -7,7 +7,7 @@ import { PRODUCTION_MCP_URL } from './skills.mjs';
 // from skill-src/shared/. These tests hold it to them, so the two can't drift.
 
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
-const HARNESSES = ['Claude Code', 'Codex', 'OpenCode', 'Cursor', 'Grok Bot'];
+const HARNESSES = ['Claude Code', 'ChatGPT Desktop', 'Codex', 'OpenCode', 'Cursor', 'Grok Bot'];
 
 /** Each harness's bullet in the shared parts, with the production URL filled in. */
 function sharedSteps() {

@@ -73,6 +73,11 @@ server at that URL, the way your harness does:
   only the person can run. The plugin carries the server and the skills. Or
   add the server alone with
   `claude mcp add --transport http goodfirsttoken https://goodfirsttoken.org/mcp`.
+- ChatGPT Desktop: install or update goodfirsttoken from the
+  meanwhileso/goodfirsttoken marketplace in Plugins. Restart the app and open a new chat.
+  If the tools are missing, choose Add custom MCP server in Plugins, enter
+  https://goodfirsttoken.org/mcp, and choose OAuth with dynamic client registration. Create
+  the plugin, install it, and finish sign-in. Select it with @ in a new chat.
 - Codex: `codex mcp add goodfirsttoken --url https://goodfirsttoken.org/mcp`, then
   `codex mcp login goodfirsttoken`.
 - OpenCode: add `"goodfirsttoken": {"type": "remote", "url": "https://goodfirsttoken.org/mcp"}`
@@ -97,7 +102,7 @@ only.
    of issues, a number of minutes, or until their harness stops.
 2. Call `start_session` with `agent`, your harness's name, like
    claude-code, codex, opencode, cursor, or grok, `skillVersion`, which is
-   `0.6.14` for this skill, and `budget`:
+   `0.6.15` for this skill, and `budget`:
    `{"kind": "issues", "count": 2}`, `{"kind": "time", "minutes": 90}`,
    or `{"kind": "until_limit"}`. Keep the `sessionId` it gives for the
    calls after it.
@@ -669,7 +674,7 @@ The repo is made up. The donor says: spend some of my tokens on open
 source, two issues. You start a session:
 
 ```
-start_session {"agent": "claude-code", "skillVersion": "0.6.14", "budget": {"kind": "issues", "count": 2}}
+start_session {"agent": "claude-code", "skillVersion": "0.6.15", "budget": {"kind": "issues", "count": 2}}
 ```
 
 It has no saved interests, so you ask. The donor likes TypeScript and

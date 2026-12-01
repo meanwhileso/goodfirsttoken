@@ -61,6 +61,11 @@ Add it as a remote MCP server at that URL, the way your harness does:
   `/plugin marketplace add meanwhileso/goodfirsttoken`, then
   `/plugin install goodfirsttoken-admin@goodfirsttoken`, which brings the
   `goodfirsttoken` plugin. That plugin carries the server.
+- ChatGPT Desktop: install or update goodfirsttoken from the
+  meanwhileso/goodfirsttoken marketplace in Plugins. Restart the app and open a new chat.
+  If the tools are missing, choose Add custom MCP server in Plugins, enter
+  https://goodfirsttoken.org/mcp, and choose OAuth with dynamic client registration. Create
+  the plugin, install it, and finish sign-in. Select it with @ in a new chat.
 - Codex: `codex mcp add goodfirsttoken --url https://goodfirsttoken.org/mcp`, then
   `codex mcp login goodfirsttoken`.
 - OpenCode: add `"goodfirsttoken": {"type": "remote", "url": "https://goodfirsttoken.org/mcp"}`
