@@ -17,14 +17,14 @@ a new session, then to say "spend some of my tokens on open source" again.
 
 ## 2. Install the skills
 
-- Claude Code: the plugin carries them.
+- ChatGPT Desktop and Claude Code: the marketplace plugin carries them.
 - Codex, OpenCode, and Cursor: run
   `npx skills add meanwhileso/goodfirsttoken`.
 - Grok Bot: ask it to install the skill from
   https://github.com/meanwhileso/goodfirsttoken.
 
-The donor's skill is give: `/goodfirsttoken:give` in the Claude Code plugin,
-and `goodfirsttoken-give` everywhere else.
+Use the give skill from the marketplace plugin in ChatGPT Desktop. In Claude
+Code, run `/goodfirsttoken:give`. The standalone skill is `goodfirsttoken-give`.
 
 ## 3. Sign in
 
