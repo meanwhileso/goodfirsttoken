@@ -54,8 +54,11 @@ http://localhost:5173/sign-in as any sample person. How the pieces fit is in
 
 Edit the skill in `skill-src/<name>.md`, its shared parts in
 `skill-src/shared/`, or its hook in `skill-src/assets/<plugin>/`. Run
-`pnpm skills:check` and `pnpm test`. Each contributor PR can merge with the
-current published version. The release workflow writes the installable copies.
+`pnpm skills:check` and `pnpm test`. Leave the versions in
+`skill-src/plugins.json` and the `{{PLUGIN_VERSION}}` placeholder for
+`skillVersion` as they are. The release PR assigns versions and writes
+`plugins/`, `skills/`, and `.claude-plugin/`, including the `plugin.json`
+manifests.
 
 To try your changes against `pnpm dev`, run
 `GOODFIRSTTOKEN_MCP_URL=http://localhost:5173/mcp pnpm skills:build`, then
@@ -74,9 +77,9 @@ Only changes since that plugin's last release count.
 
 A push to `main` refreshes one **Release the pending plugin changes** PR.
 A changed plugin gets a patch bump. An unrelated change leaves its version
-alone. To choose a larger bump for the pending plugins, add the
-`release:minor` or `release:major` label to the release PR (create the
-label if needed) and run **Prepare plugin release** on `main` from Actions.
+alone. For a minor release, add `release:minor` to the release PR.
+For a major release, add `release:major`. Create the label if needed,
+then run **Prepare plugin release** on `main` from Actions.
 The workflow keeps that choice as the PR refreshes. Retry the same way.
 
 Review the release diff and merge it when ready. That commit publishes
@@ -89,11 +92,17 @@ use a clean checkout with full history and run
 
 The workflow uses the repository's GitHub Actions token. Enable **Allow
 GitHub Actions to create and approve pull requests** in the repository's
-Actions settings. If GitHub asks for approval to run checks on the release
-PR, choose **Approve workflows to run**. If the repository keeps that
-setting off, a maintainer can run the same prepare and verify commands on
-a `release/plugins` branch from the current `main`, commit the generated
-diff and open the release PR themselves.
+Actions settings so the workflow can open the PR. When the workflow opens
+or updates the PR, someone with write access chooses **Approve workflows
+to run** on the PR. Wait for the required checks before merging.
+[How GitHub runs checks on workflow-created PRs](https://docs.github.com/en/actions/concepts/security/github_token#when-github_token-triggers-workflow-runs).
+
+If the repository keeps that setting off, a maintainer can create
+`release/plugins` from the current `main` and run the prepare and verify
+commands above. Use `minor` or `major` in place of `patch` when needed.
+Commit the changes to `skill-src/plugins.json` and the generated files in
+`plugins/`, `skills/`, and `.claude-plugin/`. Open the PR against `main`
+and wait for its checks.
 
 To check the maintain, admin, and give skills' steps with no model, and no
 tokens spent, run `pnpm seed`, then `pnpm skills:run`, while `pnpm dev`

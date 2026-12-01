@@ -225,7 +225,7 @@ What the server gives up:
 1. `submit_work` takes `files` or `branch`. A submit with `files` works as
    today, from the commit to the PR, so old skills, /me, and the MCP Apps
    review queue keep working.
-2. The plugin's version goes up when the skills send `branch`. Skills
+2. The release PR raises the plugin's version when the skills send `branch`. Skills
    installed with `npx skills add` or from GitHub have no version to check,
    so the tool descriptions say to send `branch`, and the refusal in step 3
    names the update.
@@ -264,7 +264,7 @@ places them in their own milestone.
 4. Show cleared work with its compare page link in `my_work`, on /me, and in
    the MCP Apps review queue. This follows item 2.
 5. Teach the skills and /start.md to commit with the trailer, push, open the
-   PR, and record it. Raise the plugin's version. This follows items 3 and 4.
+   PR, and record it. The release PR assigns the new version. This follows items 3 and 4.
 6. Remove `files` and the server's write path. This follows item 5.
 
 ## Done when

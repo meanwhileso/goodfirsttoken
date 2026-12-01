@@ -167,8 +167,9 @@ and updates to how-it-works and architecture. ROADMAP.md places them in M7.
    scheduling, cross-path deduplication, and logs. This can proceed while the
    policy classifier fixes in #76 and #77 are open.
 2. Add verified X evidence to seeds and admin results, seed priority ordering,
-   freshness rules, and the admin research skill. Build generated skills and
-   raise affected plugin versions under CONTRIBUTING.md. This follows item 1.
+   freshness rules, and the admin research skill. Edit the skill in `skill-src/`.
+   The release PR assigns its version and writes the installable copies.
+   This follows item 1.
 
 Classifier fixes #76 and #77 stay separate. Discovery can queue a repo whose
 policy the classifier misses. Admin evidence about popularity and X activity

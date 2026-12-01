@@ -1328,9 +1328,9 @@ builds the pending sources. A release PR writes the installable copies.
   `{{MCP_URL}}` is filled in. A part can't include another. A missing part,
   a name that isn't a part's, or an include inside other text fails the
   build, and the error says which. Each copy holds the whole text, so an
-  agent reads one file, and a change to a part changes every plugin that
-  carries it, which the version rule then covers.
-- **The copies are committed,** because installers read them straight from
+  agent reads one file. When a shared part changes, the release PR bumps
+  each plugin that includes it.
+- **The release PR commits the copies** because installers read them from
   GitHub. `skills/`, `.claude-plugin/`, and each plugin's `skills/` and
   `.claude-plugin/` folders hold only what the build writes, and the build
   removes anything else there.
@@ -5517,11 +5517,11 @@ Notes the review made, with nothing to fix now:
   the skills from GitHub, with no environment to supply an address, so the
   URL is part of what we publish. No deploy reads it. Deploy config still
   never names a domain.
-- **The skill drift check runs in the `test` job,** which branch protection
-  requires, so a hand edit to a generated file blocks the merge.
-- **Plugin versions are compared with the base branch.** Nothing a pull
-  request edits can get around the rule, and one raise covers the whole
-  pull request.
+- **The `test` job checks plugin changes.** On contributor PRs it builds
+  the sources and rejects edits to published versions or installable files.
+  On the release PR it checks the generated files against the sources and
+  verifies that each affected plugin has a higher version than on the base
+  branch. Other plugins keep their published versions.
 - **A GitHub fake with state, built from GitHub's docs.** Recorded
   responses can't follow a fork into a commit into a PR, and recording them
   would need real accounts. The fake keeps state, so a flow behaves the

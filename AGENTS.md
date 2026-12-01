@@ -46,8 +46,11 @@ docs/architecture.md describe the code as it is.
   After changing that file, run `pnpm install` or
   `pnpm --filter @goodfirsttoken/web types`, or `pnpm typecheck` fails. Plain
   `wrangler types` writes the wrong variable types.
-- The release PR generates skills/, .claude-plugin/, and plugins/. Edit skill-src/ and
-  follow "Changing a skill or a plugin" in CONTRIBUTING.md.
+- Edit the sources in `skill-src/`. Leave the versions in `skill-src/plugins.json`
+  and the `{{PLUGIN_VERSION}}` placeholder for `skillVersion` as they are.
+  The release PR assigns versions and writes `plugins/`, `skills/`, and
+  `.claude-plugin/`, including the `plugin.json` manifests.
+  See "Changing a skill or a plugin" in CONTRIBUTING.md.
 - Words on the site and in docs, issues, PRs, and commits follow
   brand/voice.md, including "Patterns to cut" and its copy review steps.
   No em dashes.

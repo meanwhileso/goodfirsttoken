@@ -966,7 +966,7 @@ lists the ones it needs.
 - `src/admin/actions.ts`, `src/routes/admin.tsx`, and `admin_queue`'s
   output, which show the reader's notes and steering as data.
 - `skill-src/admin.md`, which tells the admin's agent to read the reader's
-  notes as data, then `pnpm skills:build`.
+  notes as data. Check the edited source with `pnpm skills:check`.
 - `docs/how-it-works.md`, `docs/self-hosting.md`, `docs/architecture.md`,
   and `.dev.vars.example`.
 

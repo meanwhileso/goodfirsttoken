@@ -14,9 +14,9 @@
 // The build also writes the plugin manifests, the donor plugin's portable
 // mcp.json, and the marketplace in .claude-plugin/marketplace.json.
 //
-// The check also compares each plugin folder with a base commit, origin/main
-// unless --base or SKILLS_BASE_REF names another. When anything in the folder
-// changed, the plugin's version must be higher than it was there.
+// Contributor checks build the sources and reserve published files and versions
+// for the release PR. Release verification also checks the installable copies
+// against the build and compares plugin versions with the base commit.
 import { execFile } from 'node:child_process';
 import { lstat, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
