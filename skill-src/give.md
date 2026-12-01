@@ -45,6 +45,8 @@ Find a named project's step 2 says.
    left out. Tell the donor the project, `openPrs` against `cap`, and the
    links in `prs`, the PRs to land first. Its issues take their claim again
    once one of them merges or closes.
+   When a suggestion has `pastClaims`, show its `line` as written, and never
+   say the issue will take that long.
 2. For suggestions, show the donor each issue as the answer lists it: the
    issue and its title, its project, the tag, who holds it and with which
    agent, the slots taken, the PR mode, the tough badge, and its link. `prMode`

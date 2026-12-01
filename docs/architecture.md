@@ -660,7 +660,8 @@ The rules are in [how-it-works.md](how-it-works.md#the-donors-tools).
   which is the source of truth when D1 lags behind.
 - **What a call costs.** `suggest_issues` makes six D1 reads: the
   session, the donor with their interests, their block, their claims,
-  their open PRs by project, and one list of every waiting issue. Then one GitHub
+  their open PRs by project, and one list of every waiting issue, plus, in
+  a session with a time budget, one list of the claims on those issues. Then one GitHub
   GraphQL query for each project it reads, up to 20, and for each issue it
   checks, one REST read, one D1 read for its labels, one GraphQL query, and
   one timeline page or more, for 0 to 8 issues. Then one D1 read for the

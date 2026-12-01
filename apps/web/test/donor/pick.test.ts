@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { POOL, rankIssues, weightedOrder, type Candidate } from '../../src/donor/pick';
+import { isDemoted, pastClaimsOf, POOL, rankIssues, weightedOrder, type Candidate, type PastClaim } from '../../src/donor/pick';
 
 // How suggest_issues orders the issues waiting for an agent. Every project
 // and issue here is made up.
@@ -12,6 +12,7 @@ function candidate(issue: string, rest: Partial<Candidate> = {}): Candidate {
     labels: ['help wanted'],
     language: null,
     holding: 0,
+    estimate: null,
     ...rest,
   };
 }
@@ -140,5 +141,85 @@ describe('the random order', () => {
     const first = (seed: number) => [...weightedOrder(ranked, draws(seed))].slice(0, 3);
 
     expect(first(1)).not.toEqual(first(2));
+  });
+});
+
+describe('what past claims took', () => {
+  const MINUTE = 60_000;
+  /** A claim made at 0 that submitted after `minutes`, and is in `state` now. */
+  const took = (minutes: number, state = 'pr_opened'): PastClaim => ({ claimedAt: 0, submittedAt: minutes * MINUTE, state });
+
+  test('the estimate is the median of the minutes from claim to submit, the mean of the middle two for an even count', () => {
+    expect(pastClaimsOf([took(10), took(100), took(30)])).toEqual({ minutes: 30, claims: 3 });
+    expect(pastClaimsOf([took(100), took(10), took(30), took(50)])).toEqual({ minutes: 40, claims: 4 });
+  });
+
+  test('fewer than 2 claims that submitted work give no estimate', () => {
+    expect(pastClaimsOf([])).toBeNull();
+    expect(pastClaimsOf([took(500)])).toBeNull();
+    expect(pastClaimsOf([took(500), { claimedAt: 0, submittedAt: null, state: 'active' }])).toBeNull();
+  });
+
+  test('released and expired claims are ignored, and a claim still working has nothing to count', () => {
+    const working: PastClaim = { claimedAt: 0, submittedAt: null, state: 'paused' };
+
+    expect(pastClaimsOf([took(20), took(40), took(1_000, 'released'), took(2_000, 'expired'), working])).toEqual({
+      minutes: 30,
+      claims: 2,
+    });
+    expect(pastClaimsOf([took(20), took(1_000, 'released'), took(2_000, 'expired')])).toBeNull();
+  });
+});
+
+describe('fitting the session', () => {
+  test('an estimate more than twice the time left demotes an issue, and exactly twice does not', () => {
+    expect(isDemoted({ estimate: 60.1 }, 30)).toBe(true);
+    expect(isDemoted({ estimate: 60 }, 30)).toBe(false);
+    // The time left counts, not the budget the session began with.
+    expect(isDemoted({ estimate: 50 }, 20)).toBe(true);
+    expect(isDemoted({ estimate: 50 }, 25)).toBe(false);
+  });
+
+  test('an issue with no estimate, or a session with no time budget, demotes nothing', () => {
+    expect(isDemoted({ estimate: null }, 1)).toBe(false);
+    expect(isDemoted({ estimate: 10_000 }, null)).toBe(false);
+  });
+
+  test('a demoted issue ranks below every issue that fits, whatever its interest score', () => {
+    const match = candidate('sample-owner/sample-bundler#1', { estimate: 500 });
+    const fits = candidate('sample-owner/sample-app#2', { estimate: 20 });
+    const unknown = candidate('sample-owner/sample-docs#3');
+    const interests = { projects: ['sample-bundler'], languages: [], kinds: [] };
+
+    expect(rankIssues([match, fits, unknown], interests, 30)).toEqual([fits, unknown, match]);
+  });
+
+  test('sessions with no time budget rank as before', () => {
+    const match = candidate('sample-owner/sample-bundler#1', { estimate: 500 });
+    const fits = candidate('sample-owner/sample-app#2', { estimate: 20 });
+    const interests = { projects: ['sample-bundler'], languages: [], kinds: [] };
+
+    expect(rankIssues([fits, match], interests, null)).toEqual([match, fits]);
+    expect(rankIssues([fits, match], interests)).toEqual([match, fits]);
+  });
+
+  test('the draw places every demoted issue after every issue that fits, whatever it draws', () => {
+    const fit = Array.from({ length: 4 }, (_, i) => `fits ${String(i)}`);
+    const slow = Array.from({ length: 4 }, (_, i) => `slow ${String(i)}`);
+    const demoted = (item: string) => item.startsWith('slow');
+    for (let seed = 0; seed < 200; seed++) {
+      let state = seed + 1;
+      const random = () => {
+        state = (state * 48_271) % 2_147_483_647;
+        return state / 2_147_483_647;
+      };
+      const order = [...weightedOrder([...fit.slice(0, 2), ...slow.slice(0, 2), ...fit.slice(2), ...slow.slice(2)], random, demoted)];
+
+      expect(order.slice(0, 4).every((item) => !demoted(item))).toBe(true);
+      expect(order.slice(4).every(demoted)).toBe(true);
+      expect([...order].sort()).toEqual([...fit, ...slow].sort());
+    }
+    // Even the draw that favors the bottom of the pool keeps them apart.
+    expect([...weightedOrder(['slow', 'fits'], () => 0, demoted)]).toEqual(['fits', 'slow']);
   });
 });

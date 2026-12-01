@@ -57,6 +57,7 @@ function card(context: CardsContext, s: Suggestion): HTMLElement {
       badge('PRs', s.prMode, s.prMode === 'reviewed'),
     ),
     who,
+    s.pastClaims && h('p', { class: 'view-quiet' }, s.pastClaims.line),
     cla &&
       h(
         'label',

@@ -14,6 +14,20 @@ export function plural(n: number, one: string, many = `${one}s`): string {
   return `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 }
 
+/** Minutes the way a person says them: to the nearest 5, and in hours past 90. */
+export function describeMinutes(minutes: number): string {
+  if (minutes > 90) {
+    const hours = Math.round(minutes / 30) / 2;
+    return plural(hours, 'hour');
+  }
+  const rounded = Math.round(minutes / 5) * 5;
+  return plural(rounded === 0 ? Math.max(1, minutes) : rounded, 'minute');
+}
+
+export function describePastClaims(past: { minutes: number; claims: number; minutesLeft: number }): string {
+  return `Past claims took about ${describeMinutes(past.minutes)} (${plural(past.claims, 'claim')}). This session has ${describeMinutes(past.minutesLeft)} left.`;
+}
+
 /** What a follow-up is, by the fields the tools give, which the tools and the review queue view both say. */
 export interface FollowUpShape {
   kind: 'review' | 'line' | 'conversation' | 'checks' | 'conflict';

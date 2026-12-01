@@ -30,6 +30,7 @@ import {
   type ToolResult,
   type WakeRecord,
 } from '@goodfirsttoken/core';
+import { describePastClaims } from '@goodfirsttoken/core/text';
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import { env } from 'cloudflare:workers';
 import { requirePermission, type Caller } from '../auth/permissions';
@@ -91,7 +92,7 @@ import {
   type GitHubIssue,
   type RepoFacts,
 } from '../donor/github';
-import { rankIssues, weightedOrder, type Candidate } from '../donor/pick';
+import { isDemoted, pastClaimsOf, rankIssues, weightedOrder, type Candidate, type PastClaim, type PastClaims } from '../donor/pick';
 import { blockedRefusal, claRefusal, openPrRefusal, vouchRefusal, type Donor } from '../donor/rules';
 import { branchFor } from '../donor/work';
 import { gitHubRest, gitHubUrls } from '../github';
@@ -964,6 +965,13 @@ function isTough(claims: readonly ClaimWithPr[], now: number): boolean {
   return ended.length >= TOUGH_AFTER;
 }
 
+/** What past claims took, as the suggestion carries it, or null with no estimate or no time budget. */
+function pastClaimsLine(past: PastClaims | undefined, minutesLeft: number | null): Suggestion['pastClaims'] {
+  if (past === undefined || minutesLeft === null) return null;
+  const shown = { minutes: Math.round(past.minutes), claims: past.claims, minutesLeft: Math.floor(minutesLeft) };
+  return { ...shown, line: describePastClaims(shown) };
+}
+
 /** The first of the project's tags the labels carry, spelled as the project spells it. */
 function tagOf(labels: readonly string[], project: ProjectRecord): string {
   const carried = new Set(labels.map(lower));
@@ -1023,10 +1031,42 @@ export async function suggestIssues(
       labels: entry.copy.labels,
       language: entry.language,
       holding: entry.holding,
+      estimate: null,
       entry,
     });
   }
-  const order = weightedOrder(rankIssues(candidates, donor.interests), random);
+  // A time budget weighs what past claims on each issue took against the
+  // time the session has left. The claims of every candidate come in one
+  // query, and the picks' answer reuses them.
+  const { endsAt } = budgetLeft(session, now);
+  const minutesLeft = endsAt === null ? null : (endsAt - now) / 60_000;
+  const pastByIssue = new Map<string, PastClaims>();
+  if (minutesLeft !== null) {
+    const timed = await listClaimsOn(
+      env.DB,
+      candidates.map((candidate) => candidate.issue),
+    );
+    const byIssue = new Map<string, PastClaim[]>();
+    for (const { claim } of timed) {
+      const key = lower(claim.issue);
+      byIssue.set(key, [
+        ...(byIssue.get(key) ?? []),
+        { claimedAt: claim.claimedAt, submittedAt: claim.submittedAt, state: stateAt(claim, now) },
+      ]);
+    }
+    for (const candidate of candidates) {
+      const past = pastClaimsOf(byIssue.get(lower(candidate.issue)) ?? []);
+      if (past !== null) {
+        pastByIssue.set(lower(candidate.issue), past);
+        candidate.estimate = past.minutes;
+      }
+    }
+  }
+  const order = weightedOrder(
+    rankIssues(candidates, donor.interests, minutesLeft),
+    random,
+    (candidate) => isDemoted(candidate, minutesLeft),
+  );
 
   // The walk draws each issue as it goes. Each issue's project is read on
   // GitHub with the donor's token, once, and a project GitHub doesn't show
@@ -1090,6 +1130,7 @@ export async function suggestIssues(
       slots: entry.project.settings.claimsPerIssue,
       timesClaimed: onIssue.length,
       tough: isTough(onIssue, now),
+      pastClaims: pastClaimsLine(pastByIssue.get(lower(entry.copy.issue)), minutesLeft),
     };
   });
   return answer(toolResult('suggest_issues', { suggestions, atCap: [...atCap.values()] }));
