@@ -19,6 +19,7 @@ import { Route as LiveRouteImport } from './routes/live'
 import { Route as MaintainersRouteImport } from './routes/maintainers'
 import { Route as MeRouteImport } from './routes/me'
 import { Route as ProjectsRouteImport } from './routes/projects'
+import { Route as RequestRouteImport } from './routes/request'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as DevSeedRouteImport } from './routes/dev.seed'
 import { Route as DevWorkRouteImport } from './routes/dev.work'
@@ -76,6 +77,11 @@ const ProjectsRoute = ProjectsRouteImport.update({
   path: '/projects',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RequestRoute = RequestRouteImport.update({
+  id: '/request',
+  path: '/request',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SignInRoute = SignInRouteImport.update({
   id: '/sign-in',
   path: '/sign-in',
@@ -118,6 +124,7 @@ export interface FileRoutesByFullPath {
   '/maintainers': typeof MaintainersRoute
   '/me': typeof MeRoute
   '/projects': typeof ProjectsRoute
+  '/request': typeof RequestRoute
   '/sign-in': typeof SignInRoute
   '/dev/seed': typeof DevSeedRoute
   '/dev/work': typeof DevWorkRoute
@@ -136,6 +143,7 @@ export interface FileRoutesByTo {
   '/maintainers': typeof MaintainersRoute
   '/me': typeof MeRoute
   '/projects': typeof ProjectsRoute
+  '/request': typeof RequestRoute
   '/sign-in': typeof SignInRoute
   '/dev/seed': typeof DevSeedRoute
   '/dev/work': typeof DevWorkRoute
@@ -155,6 +163,7 @@ export interface FileRoutesById {
   '/maintainers': typeof MaintainersRoute
   '/me': typeof MeRoute
   '/projects': typeof ProjectsRoute
+  '/request': typeof RequestRoute
   '/sign-in': typeof SignInRoute
   '/dev/seed': typeof DevSeedRoute
   '/dev/work': typeof DevWorkRoute
@@ -175,6 +184,7 @@ export interface FileRouteTypes {
     | '/maintainers'
     | '/me'
     | '/projects'
+    | '/request'
     | '/sign-in'
     | '/dev/seed'
     | '/dev/work'
@@ -193,6 +203,7 @@ export interface FileRouteTypes {
     | '/maintainers'
     | '/me'
     | '/projects'
+    | '/request'
     | '/sign-in'
     | '/dev/seed'
     | '/dev/work'
@@ -211,6 +222,7 @@ export interface FileRouteTypes {
     | '/maintainers'
     | '/me'
     | '/projects'
+    | '/request'
     | '/sign-in'
     | '/dev/seed'
     | '/dev/work'
@@ -230,6 +242,7 @@ export interface RootRouteChildren {
   MaintainersRoute: typeof MaintainersRoute
   MeRoute: typeof MeRoute
   ProjectsRoute: typeof ProjectsRoute
+  RequestRoute: typeof RequestRoute
   SignInRoute: typeof SignInRoute
   DevSeedRoute: typeof DevSeedRoute
   DevWorkRoute: typeof DevWorkRoute
@@ -310,6 +323,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProjectsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/request': {
+      id: '/request'
+      path: '/request'
+      fullPath: '/request'
+      preLoaderRoute: typeof RequestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sign-in': {
       id: '/sign-in'
       path: '/sign-in'
@@ -366,6 +386,7 @@ const rootRouteChildren: RootRouteChildren = {
   MaintainersRoute: MaintainersRoute,
   MeRoute: MeRoute,
   ProjectsRoute: ProjectsRoute,
+  RequestRoute: RequestRoute,
   SignInRoute: SignInRoute,
   DevSeedRoute: DevSeedRoute,
   DevWorkRoute: DevWorkRoute,

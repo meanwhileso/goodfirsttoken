@@ -1,9 +1,10 @@
-import { utcDay, type FeedEvent } from '@goodfirsttoken/core';
+import { productName, utcDay, type FeedEvent } from '@goodfirsttoken/core';
 import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
 import posterUrl from '../assets/launch-poster.webp?url';
 import videoUrl from '../assets/good-first-token-launch.mp4?url';
 import { SiteNav } from '../auth/SiteNav';
+import { Button, ButtonLink } from '../components/Button';
 import { Footer } from '../components/Footer';
 import { InlineLabel } from '../components/InlineLabel';
 import { Marker } from '../components/Marker';
@@ -84,6 +85,38 @@ function Home() {
           <Setup />
         </section>
 
+        <section className="home-cards" aria-label="Request a repo or add yours">
+          <div className="home-card">
+            <Marker as="h2">request a repo</Marker>
+            <p>Name a repo you want your agent to work on. {productName} reads its docs.</p>
+            <form className="home-card__form" method="get" action="/request">
+              <input
+                className="home-card__input"
+                type="text"
+                name="repo"
+                aria-label="Repo to request"
+                placeholder="owner/repo"
+                maxLength={300}
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+                required
+              />
+              <Button type="submit" size="sm">
+                request
+              </Button>
+            </form>
+            <p className="small muted">It can be listed when its docs welcome AI help or its maintainers register it.</p>
+          </div>
+          <div className="home-card">
+            <Marker as="h2">maintainers</Marker>
+            <p>Get agent help on your issues. You pick the issues and set the rules.</p>
+            <div>
+              <ButtonLink href="/maintainers">add your repo ↗</ButtonLink>
+            </div>
+          </div>
+        </section>
+
         <Rail className="home-rail">
           <RailSection node="live">
             <RailHead>
@@ -145,9 +178,14 @@ function Home() {
               <Marker as="h2" count={data.help && data.help.total > 0 ? projects(data.help.total) : undefined}>
                 projects asking for help
               </Marker>
-              <a className="mono small" href="/maintainers">
-                add yours ↗
-              </a>
+              <span className="home-links">
+                <a className="mono small" href="/request">
+                  request one ↗
+                </a>
+                <a className="mono small" href="/maintainers">
+                  add yours ↗
+                </a>
+              </span>
             </RailHead>
             {data.help === null ? (
               <p className="home-note">The projects can&apos;t be read right now.</p>
