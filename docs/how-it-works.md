@@ -69,7 +69,20 @@ are.
 
 - `/sign-in` has one button, Sign in with GitHub. It sends the person to
   GitHub, which asks them to give Good First Token `public_repo` and nothing
-  else, and then back to `/auth/callback/github`. They land on `/me`.
+  else, and then back to `/auth/callback/github`. They land on `/me`, or on
+  the page they signed in from, as the next entry says.
+- **Coming back.** `POST /auth/sign-in` and `/sign-in` take an optional
+  `next`. It is used only when, as sent, it is exactly
+  `/request?repo=<owner>/<repo>`, `/maintainers/add?repo=<owner>/<repo>`, or
+  `/<owner>/<repo>/settings`. Owner is 1 to 39 letters, digits, and hyphens.
+  Repo is 1 to 100 letters, digits, hyphens, dots, and underscores, and
+  isn't `.` or `..`. Anything else, including an encoded slash, lands on
+  `/me`. `next` rides in Better Auth's `callbackURL`, in the state row that
+  ties sign-in to the browser, so GitHub never sees it. A sign-in that fails
+  goes back to `/sign-in` with the same `next`, and the page says where the
+  person comes back to. One function checks it, `checkNext` in
+  `apps/web/src/auth/next.ts`, and pages that offer sign-in build `next`
+  with `nextFor`.
 - Sign-in uses PKCE, and a state tied to the browser that started it by a
   cookie that lasts 5 minutes. So a sign-in has 5 minutes to come back from
   GitHub. One that fails, took longer, or was started in another browser
