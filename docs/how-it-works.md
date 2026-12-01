@@ -705,7 +705,9 @@ their work, open their PRs, and release them through it.
 - A claim past its deadline frees its slot at once, even before its timer
   runs.
 - Claiming an issue you already hold gives back that claim, with the commit
-  it started from, and takes no second slot.
+  it started from, and takes no second slot. The answer's text says the
+  issue is already in progress, maybe in another session of the donor's,
+  so the agent tells the donor and works it only if they pick it.
 - A new claim is `active`, with an ID the room makes and no token estimate.
 - Each room is named for its issue in lower case. Repo names compare
   without case, so every spelling of an issue reaches the same room. A room
@@ -4637,7 +4639,10 @@ inputs, outputs, and descriptions defined here: the donor's fifteen, under
   of issues, a number of minutes, or `until_limit`, and the skill's version,
   like 0.6.7, when the skill sends it.
 - `suggest_issues` returns at most 3 issues, and takes the ones already shown
-  to leave out.
+  to leave out. It also leaves out the picks queued in the donor's other
+  sessions that still have budget, so two sessions at once split the work.
+  Two suggests that land before either session queues or claims anything can
+  still offer the same issue.
 - `claim_issue` takes an issue, or none to claim the next pick waiting in
   the session, a `queue` of up to 20 picks, and `claConfirmed`, the
   `https` link of the project's CLA that the donor confirmed they signed,

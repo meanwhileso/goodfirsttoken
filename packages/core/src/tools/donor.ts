@@ -674,6 +674,8 @@ export const claimIssue = defineTool({
       out.resumed
         ? `Resumed claim ${out.claim.claimId} on ${out.claim.issue} · ${String(out.slotsTaken)} of ${String(out.slots)} slots taken`
         : `Claimed ${out.claim.issue} as claim ${out.claim.claimId} · ${String(out.slotsTaken)} of ${String(out.slots)} slots taken`,
+      out.resumed &&
+        "This issue is already in progress, maybe in another session of the donor's. Tell the donor, and work it only if they pick it. Otherwise call suggest_issues for a different one.",
       out.claim.title,
       `Issue: ${out.claim.url}`,
       `Live: ${out.claim.liveUrl}`,
