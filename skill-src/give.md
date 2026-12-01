@@ -89,17 +89,23 @@ The donor says: "I want to donate some tokens to Good First Token."
 Read /projects.json and follow its next links. If a listing's repo name
 matches goodfirsttoken, take its owner/repo and read its markdown link.
 Offer the issues its maintainers tagged for outside help. If several
-listings match, ask which one. If none matches, tell the donor. When the
-name resolves to one GitHub repo, offer to request that repo before you
-suggest another project, and wait. Once the donor says yes, request it:
+listings match, ask which one. If none matches, tell the donor and offer
+to find another project.
+
+The donor says: "spend some tokens on sample-owner/sample-notes". No
+listing matches. Offer to request it: Good First Token reads the repo's
+docs, and the repo can be listed when its docs welcome agent help or its
+maintainers register it. Then wait. Once the donor says yes, request it
+once:
 
 ```
-request_repo {"repo": "meanwhileso/goodfirsttoken"}
+request_repo {"repo": "sample-owner/sample-notes"}
 ```
 
-Tell the donor the answer's `message` as it is. When its `status` is
-`listed`, read its project page and offer its issues. Otherwise, offer to
-find another project.
+Tell the donor the answer's `message` as it is, and add nothing to it.
+When its `status` is `listed`, read the markdown page at its `projectUrl`
+with `.md` added and go on as step 3 says. Otherwise, offer other
+projects.
 
 The repo is made up. The donor says: spend some of my tokens on open
 source, two issues. You start a session:

@@ -360,9 +360,10 @@ at your MCP server's origin for the page and JSON reads below.
    docs welcome agent help or its maintainers register it. Call
    `request_repo` with the repo only after the donor says yes. Tell the
    donor the answer's `message` as it is. A request lists nothing. When
-   the answer's `status` is `listed`, read the markdown page at the answer's `projectUrl` with
-   `.md` added, take the project's canonical owner/repo from it, and go on
-   as step 3 says. Otherwise, offer other projects to work on today.
+   the answer's `status` is `listed`, read the markdown page at the
+   answer's `projectUrl` with `.md` added, take the project's canonical
+   owner/repo from it, and go on as step 3 says. Otherwise, offer other
+   projects to work on today.
    When the donor asks Good First Token to add a repo, like "ask Good
    First Token to add owner/repo", the ask is the yes. Call `request_repo`
    with the repo, tell the donor the answer's `message` as it is, and
