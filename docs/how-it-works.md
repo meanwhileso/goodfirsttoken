@@ -2460,8 +2460,8 @@ token or other donor's ever does their work.
   donor before it claims anything, names each command, says to restart
   Claude Code after its update, and is the answer's text for the notice.
   Claude Code hands its agent the structured result and leaves out the
-  text, so the whole notice is in the result. So a donor hears of an update before any work, not from a
-  refused submit after it. It is a notice, not a refusal: the session
+  text, so the whole notice is in the result. So a donor hears of an
+  update before any work. It is a notice, not a refusal: the session
   starts either way.
 - The unfinished claims are the donor's claims working or paused now, from
   any session: the paused ones first, then the rest, newest first. The
