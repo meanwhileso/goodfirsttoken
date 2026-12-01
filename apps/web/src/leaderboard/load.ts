@@ -32,6 +32,7 @@ export interface LeaderboardPage {
   week: Board;
   allTime: Board;
   agents: Board;
+  models: Board;
   projects: Board;
 }
 
@@ -68,10 +69,11 @@ export async function loadLeaderboard(now = Date.now()): Promise<LeaderboardResu
   const from = startOfWeek(now);
   const limit = { limit: BOARD_ROWS };
   try {
-    const [week, allTime, agents, projects] = await Promise.all([
+    const [week, allTime, agents, models, projects] = await Promise.all([
       tally(env.DB, 'person', { range: { from, until: from + 7 * DAY } }, limit),
       tally(env.DB, 'person', {}, limit),
       tally(env.DB, 'agent', {}, limit),
+      tally(env.DB, 'model', {}, limit),
       tally(env.DB, 'project', {}, limit),
     ]);
     return {
@@ -80,6 +82,7 @@ export async function loadLeaderboard(now = Date.now()): Promise<LeaderboardResu
       week,
       allTime,
       agents: withNamedAgents(agents),
+      models,
       projects,
     };
   } catch (error) {
