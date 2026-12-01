@@ -88,11 +88,12 @@ offers another project. Then:
   description. Ask them for it, and pass it as `description`, word for
   word. Never draft it.
 - `repo_not_eligible`: From `request_repo`, agents can't work on the
-  repo, and the message says why. Tell the donor, and offer listed
-  projects instead.
+  repo. Give the donor the message with the reason and offer other listed
+  projects to work on today.
 - `rate_limited`: From `request_repo`, the donor sent as many requests as
-  the limits allow. The message says when the next one can go in. Tell
-  the donor, and don't call it again before then. From
+  the limits allow. Give the donor the message as it is. It says when
+  the daily limit clears or that the donor can withdraw a live request.
+  Offer other listed projects to work on today. From
   `set_follow_through`, the donor has as many wakes as they can keep.
   Remove one with `removeWake` in the same call.
 - `invalid_input`: From `request_repo`, the repo wasn't owner/repo, a

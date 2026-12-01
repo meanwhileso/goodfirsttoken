@@ -1,5 +1,5 @@
 ---
-description: Spend a person's spare tokens on open source issues that maintainers tagged for outside help. Finds a project the person names, by name or repo URL, and offers its tagged issues. Starts a session with a budget, offers follow-ups and unfinished claims first, claims the issues the person picks, works each one with live updates, and submits the work. Use when the person asks to spend or donate tokens on open source or a named project.
+description: Request a repo for Good First Token or spend a person's spare tokens on open source issues that maintainers tagged for outside help. Finds a project the person names, by name or repo URL, and offers its tagged issues. Starts a session with a budget, offers follow-ups and unfinished claims first, claims the issues the person picks, works each one with live updates, and submits the work. Use when the person asks to spend or donate tokens on open source or a named project, or asks Good First Token to add a repo.
 plugin: goodfirsttoken
 ---
 
@@ -25,6 +25,10 @@ When the tools still don't show, start a new session. The first sign-in
 opens a browser. The donor approves the agent on Good First Token, then
 signs in with GitHub, which gives Good First Token access to public repos
 only.
+
+When the donor asks Good First Token to add a repo, their ask is permission
+to call `request_repo` with that repo. Follow the answer as in Find a named
+project, step 2. Skip the session when the repo request is all they asked for.
 
 {{include donor-start}}
 {{include donor-check}}
@@ -85,8 +89,8 @@ The donor says: "I want to donate some tokens to Good First Token."
 Read /projects.json and follow its next links. If a listing's repo name
 matches goodfirsttoken, take its owner/repo and read its markdown link.
 Offer the issues its maintainers tagged for outside help. If several
-listings match, ask which one. If none matches, tell the donor and offer
-to find another project.
+listings match, ask which one. If none matches and the name resolves to one
+GitHub repo, offer to request it. Wait for the donor's yes.
 
 The repo is made up. The donor says: spend some of my tokens on open
 source, two issues. You start a session:

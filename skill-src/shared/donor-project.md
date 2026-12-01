@@ -18,10 +18,15 @@ at your MCP server's origin for the page and JSON reads below.
    project on Good First Token. A GitHub repo alone doesn't mean it takes
    claims here. When a read fails, say the lookup failed. An unread page
    or a failed search doesn't prove the project is absent.
-   When the donor asks Good First Token to add a repo, like "ask Good
-   First Token to add owner/repo", call `request_repo` with it, and tell
-   the donor the answer's `message` as it is. Call it only when the donor
-   asks. A request lists nothing.
+   When the listing is absent and the donor named a repo or you resolved
+   the name to one repo, offer to request it. Tell the donor that Good First
+   Token reads the repo's docs. The repo can be listed if its docs welcome
+   AI help or its maintainers register it. Ask whether to request it.
+   Call `request_repo` with the repo only after the donor says yes or asks
+   directly, like "ask Good First Token to add owner/repo".
+   Tell the donor the answer's `message` as it is. For `status` `listed`,
+   use the returned `projectUrl` to offer that project's issues as in step 3.
+   For other statuses, offer other listed projects to work on today.
 3. Read the matched project's markdown page using the listing's markdown
    link. A paused project takes no new claims. Otherwise, offer its issues
    tagged for outside help that have room and no open PR. Use the issue
@@ -57,7 +62,8 @@ at your MCP server's origin for the page and JSON reads below.
    named when asking about first-run interests.
 6. When the project is absent, paused, or has no available work you can
    find, explain which. If the page shows only some issues, say the search
-   is incomplete. Offer to look in another project, and wait for the
+   is incomplete. For an absent listing, offer the repo request as in step 2
+   when you have a repo. Offer to look in another project, and wait for the
    donor's choice before claiming elsewhere. Apply this rule to refusals
    and queued picks too. Keep the requested project when finding the next
    issue until the donor changes it.

@@ -5939,7 +5939,13 @@ finish the work. follow carries the same rules too.
 - Each refusal a donor's tool can give has an entry with what to do.
 
 **give** spends a session's budget. When the donor names a project, it
-offers that project's tagged issues. Otherwise, it asks `suggest_issues`
+offers that project's tagged issues. When the repo has no listing, give offers
+to request it and calls `request_repo` if the donor says yes. A donor can
+also ask give to request a repo directly without starting a session. Give
+reports the tool's message. If the repo is listed, give offers its tagged
+issues. For other statuses, it offers other listed projects.
+
+When the donor wants to spend tokens without naming a project, give asks `suggest_issues`
 for three issues, shows each with its tag, claimants, slots, PR mode, and tough
 badge, and lets the donor pick one or more. When a pick's project has a
 CLA, it shows the link, and sends `claConfirmed` only once the donor
