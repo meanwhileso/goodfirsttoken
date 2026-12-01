@@ -140,15 +140,15 @@ function fromAddress(address: string) {
   };
 }
 
+/** How long the page to approve an agent has to answer in full, in milliseconds. */
+const OPEN_IN_TAB_DEADLINE_MS = 10_000;
+
 /**
  * Opens a page the way a browser opens it in a tab of its own: a GET with the
  * Sec-Fetch headers a browser sends for that, which the page to approve an
  * agent needs. Node's fetch always sends Sec-Fetch-Mode: cors, so this uses
  * node:http. It follows no redirect.
  */
-/** How long the page to approve an agent has to answer in full, in milliseconds. */
-const OPEN_IN_TAB_DEADLINE_MS = 10_000;
-
 export function openInTab(
   url: URL,
   headers: Record<string, string>,
@@ -157,7 +157,7 @@ export function openInTab(
   return new Promise((resolve, reject) => {
     const send = url.protocol === 'https:' ? httpsRequest : httpRequest;
     let finished = false;
-   const finish = (settle: () => void) => {
+    const finish = (settle: () => void) => {
       if (finished) return;
       finished = true;
       clearTimeout(timer);
@@ -188,7 +188,7 @@ export function openInTab(
       },
     );
     // One timer covers connecting, the headers, and the whole body.
-       const timer = setTimeout(() => {
+    const timer = setTimeout(() => {
       finish(() => {
         sent.destroy();
         // Origin and path only: the query string carries the sign-in state.
@@ -203,6 +203,7 @@ export function openInTab(
     sent.end();
   });
 }
+
 /** Where a redirect points. */
 function location(response: Response, from: string): URL {
   const to = response.headers.get('location');
