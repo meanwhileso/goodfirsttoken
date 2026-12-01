@@ -542,7 +542,8 @@ test.describe('the prompt', () => {
 
   test("the copy button's accessible name holds copied, and says what it copies, once it has copied", async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await openDesign(page);
+    // Paused, so the button can't go back to `copy` before the checks run.
+    await openDesignPaused(page);
     const button = page.locator('.prompt:not(.prompt--shell) .copy-btn');
 
     await button.click();
@@ -558,7 +559,7 @@ test.describe('the prompt', () => {
         value: () => Promise.reject(new Error('Refused by the test')),
       });
     });
-    await openDesign(page);
+    await openDesignPaused(page);
     const button = page.locator('.prompt:not(.prompt--shell) .copy-btn');
 
     await button.click();
