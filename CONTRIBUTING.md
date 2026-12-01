@@ -57,7 +57,9 @@ share, like the steps to add the MCP server in each harness, is in
 `skill-src/shared/`, and a skill takes it with a line of its own,
 `{{include <part>}}`. The build writes
 `skills/`, `.claude-plugin/`, and the `skills/` and `.claude-plugin/`
-folders inside each plugin under `plugins/`. They are committed, and CI
+folders inside each plugin under `plugins/`. It also writes `plugin.json`
+and `mcp.json` in the donor plugin's root for ChatGPT Desktop. The files
+are committed, and CI
 fails when they are not what the build writes. Anything else in a plugin
 folder is written by hand. To release a change:
 

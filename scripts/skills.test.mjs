@@ -124,6 +124,22 @@ test('the marketplace lists both plugins under the names their manifests use, an
   assert.equal(manifests.goodfirsttoken.mcpServers.goodfirsttoken.type, 'http');
 });
 
+test('ChatGPT Desktop can parse the bundled server at the production or local build URL', async () => {
+  const root = await makeRepo();
+  const donor = 'plugins/goodfirsttoken';
+  for (const mcpUrl of [PRODUCTION_MCP_URL, LOCAL_URL]) {
+    await buildAndWrite(root, { mcpUrl });
+    const portable = JSON.parse(await read(root, `${donor}/plugin.json`));
+    const claude = JSON.parse(await read(root, `${donor}/.claude-plugin/plugin.json`));
+    assert.equal(portable.name, claude.name);
+    assert.equal(portable.version, claude.version);
+    const { goodfirsttoken } = JSON.parse(await read(root, `${donor}/mcp.json`)).mcpServers;
+    assert.equal(new URL(goodfirsttoken.url).href, mcpUrl);
+    // The desktop parser rejects unknown server fields before OAuth discovery.
+    assert.deepEqual(goodfirsttoken, { type: 'streamable-http', url: mcpUrl });
+  }
+});
+
 test('the MCP server URL is set once and reaches the plugin config and the skill text', async () => {
   const body = 'Add the server at {{MCP_URL}}.\n';
   const root = await makeRepo({ give: skillSource('goodfirsttoken', body), admin: skillSource('goodfirsttoken-admin', body) });

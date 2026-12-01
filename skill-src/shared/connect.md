@@ -1,3 +1,8 @@
+- ChatGPT Desktop: install or update goodfirsttoken from the
+  meanwhileso/goodfirsttoken marketplace in Plugins. Restart the app and open a new chat.
+  If the tools are missing, choose Add custom MCP server in Plugins, enter
+  {{MCP_URL}}, and choose OAuth with dynamic client registration. Create
+  the plugin, install it, and finish sign-in. Select it with @ in a new chat.
 - Codex: `codex mcp add goodfirsttoken --url {{MCP_URL}}`, then
   `codex mcp login goodfirsttoken`.
 - OpenCode: add `"goodfirsttoken": {"type": "remote", "url": "{{MCP_URL}}"}`
