@@ -4,6 +4,7 @@ import { revokeGitHubToken } from '../github';
 import { finishConnecting, MCP_CALLBACK_PATH } from '../mcp/authorize';
 import { disconnect } from '../mcp/connections';
 import { AUTH_BASE_PATH, COOKIE_PREFIX, failureReason, getAuth, type Auth } from './auth';
+import { checkNext, signInPath } from './next';
 import { tooManySignIns, underSignInLimit } from './rate-limit';
 import { gitHubAccount, readSignedIn, sendsCookie } from './session';
 import { SignInNotSetUp, isDevelopment, oauthApp, siteOrigin } from './settings';
@@ -12,7 +13,9 @@ import { SignInNotSetUp, isDevelopment, oauthApp, siteOrigin } from './settings'
 // every other path under /auth is a 404, so none of Better Auth's other
 // endpoints, like email sign-up or account linking, can be reached.
 //
-//   POST /auth/sign-in              starts GitHub sign-in (a form on /sign-in)
+//   POST /auth/sign-in              starts GitHub sign-in (a form on /sign-in),
+//                                   and comes back to its `next` field when
+//                                   src/auth/next.ts accepts it
 //   GET  /auth/callback/github      where GitHub sends the person back
 //   POST /auth/sign-out             signs out and revokes the GitHub token
 //   POST /auth/dev/sign-in          development only: signs in as a sample person
@@ -75,9 +78,17 @@ async function disconnectAgent(request: Request, origin: string): Promise<Respon
 // verifier in a row that lasts 10 minutes, sets a cookie that ties them to
 // this browser and lasts 5, and returns GitHub's authorize URL. So a sign-in
 // has 5 minutes to come back.
-async function startSignIn(auth: Auth, request: Request): Promise<{ url: string; setCookies: string[] }> {
+//
+// `next`, when valid, is the page to come back to. It rides in the callback
+// URL Better Auth keeps in that row, so GitHub never sees it, and a sign-in
+// that fails goes back to /sign-in with it.
+async function startSignIn(
+  auth: Auth,
+  request: Request,
+  next: string | null = null,
+): Promise<{ url: string; setCookies: string[] }> {
   const { headers, response } = await auth.api.signInSocial({
-    body: { provider: 'github', callbackURL: AFTER_SIGN_IN, errorCallbackURL: SIGN_IN_PAGE },
+    body: { provider: 'github', callbackURL: next ?? AFTER_SIGN_IN, errorCallbackURL: signInPath(next) },
     headers: request.headers,
     returnHeaders: true,
   });
@@ -184,7 +195,8 @@ async function route(request: Request): Promise<Response> {
   if (endpoint === `POST ${AUTH_BASE_PATH}/sign-in`) {
     if (!fromThisSite(request, origin)) return OTHER_SITE();
     if (!(await underSignInLimit(request))) return tooManySignIns();
-    const { url, setCookies } = await startSignIn(getAuth(origin), request);
+    const form = await request.formData().catch(() => null);
+    const { url, setCookies } = await startSignIn(getAuth(origin), request, checkNext(form?.get('next')));
     return seeOther(url, setCookies);
   }
   if (endpoint === `GET ${CALLBACK_PATH}`) {

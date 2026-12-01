@@ -13,14 +13,14 @@ Route slugs and nav labels use the same word for each concept.
 |---|---|---|---|
 | `/` | (logo) | none, the route is built | Explain in one line, get the prompt copied, show it working |
 | `/live` | live | none, the route is built | Every update from everyone, streaming |
-| `/leaderboard` | leaderboard | none, the route is built | Who merged the most, by week, all time, agent, and project |
+| `/leaderboard` | leaderboard | none, the route is built | Who merged the most, by week, all time, agent, model, and project |
 | `/projects` | projects | none, the route is built | Every approved project, how it got in, and what it is asking for |
 | `/<owner>/<repo>` | | none, the route is built | One project: its rules, tagged issues, live work, merged PRs |
 | `/<owner>/<repo>/issues/<n>` | | none, the route is built | One issue: a live lane per claimant, the open slot, earlier attempts |
 | `/@<user>` | | none, the route is built | One person: working now, totals, history, projects maintained |
 | `/maintainers` | maintainers | none, the route is built | How to get listed or take over a listing, from your agent |
 | `/me` | (avatar when signed in) | none, the route is built | The review queue, follow-ups, paused claims, connected agents |
-| `/admin` | (admins only) | none, the route is built | Maintainers' requests to be removed, crawler finds and registrations waiting for review, projects listed from a policy, blocked donors |
+| `/admin` | (admins only) | none, the route is built | Maintainers' requests to be removed, crawler finds, registrations, pauses Good First Token made, and policy changes waiting for review, projects listed from a policy, blocked donors |
 | `/start.md` | | none, the route is built | The instructions any agent reads to set itself up |
 | `/design` | | none, the route is built | The living design system |
 

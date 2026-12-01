@@ -245,3 +245,101 @@ test('under /auth, only the sign-in routes answer, so none of Better Auth\'s oth
     expect(answer.status, `${method} ${path}`).toBe(404);
   }
 });
+
+// The paths sign-in can come back to are checked in next.test.ts. These
+// tests send them through the whole sign-in.
+async function signInWith(browser: Browser, fields: Record<string, string>, login = 'priya'): Promise<URL> {
+  const start = await browser.post('/auth/sign-in', fields);
+  const back = await pickOnGitHub(github, location(start), login);
+  return location(await browser.fetch(back.toString()));
+}
+
+test('a sign-in started with a valid next lands on that page, and GitHub never sees it', async () => {
+  const browser = new Browser();
+  const start = await browser.post('/auth/sign-in', { next: '/request?repo=acme/widgets' });
+
+  expect(location(start).toString()).not.toContain('widgets');
+  const back = await pickOnGitHub(github, location(start), 'priya');
+  const landed = location(await browser.fetch(back.toString()));
+
+  expect(landed.pathname).toBe('/request');
+  expect(landed.searchParams.get('repo')).toBe('acme/widgets');
+  expect(await getPerson(env.DB, 1001)).toMatchObject({ login: 'priya' });
+});
+
+test.each([
+  ['/maintainers/add?repo=acme/widgets', '/maintainers/add', '?repo=acme/widgets'],
+  ['/acme/widgets/settings', '/acme/widgets/settings', ''],
+])('a sign-in started with next=%s lands on it', async (next, pathname, search) => {
+  const landed = await signInWith(new Browser(), { next });
+
+  expect(landed.pathname).toBe(pathname);
+  expect(landed.search).toBe(search);
+});
+
+test.each([
+  '/a/b/settings/x',
+  '/a/b/settings?x=1',
+  '//evil.example',
+  'https://evil.example/request?repo=a/b',
+  '/\\evil.example',
+  '/request?repo=a/b&x=1',
+  '/request?repo=a%2Fb',
+  '/request?repo=../b',
+  '/me?next=/admin',
+  '',
+  `/request?repo=a/${'b'.repeat(200)}`,
+])('a sign-in started with next=%j lands on /me', async (next) => {
+  const landed = await signInWith(new Browser(), { next });
+
+  expect(landed.origin).toBe(ORIGIN);
+  expect(`${landed.pathname}${landed.search}`).toBe('/me');
+});
+
+test('a sign-in with no next lands on /me, as it always did', async () => {
+  expect((await signInWith(new Browser(), {})).pathname).toBe('/me');
+});
+
+// GitHub sends the person back with an error when they turn the app down.
+async function deniedOnGitHub(browser: Browser, fields: Record<string, string>): Promise<URL> {
+  const authorize = location(await browser.post('/auth/sign-in', fields));
+  const denied = new URL(authorize.searchParams.get('redirect_uri') ?? '');
+  denied.searchParams.set('error', 'access_denied');
+  denied.searchParams.set('state', authorize.searchParams.get('state') ?? '');
+  return location(await browser.fetch(denied.toString()));
+}
+
+test('a failed sign-in with a valid next shows /sign-in with it, and the next try comes back', async () => {
+  const browser = new Browser();
+  const next = '/request?repo=acme/widgets';
+
+  const answer = await deniedOnGitHub(browser, { next });
+  const page = await (await browser.fetch(`${answer.pathname}${answer.search}`)).text();
+
+  expect(answer.pathname).toBe('/sign-in');
+  expect(answer.searchParams.get('error')).toBeTruthy();
+  expect(answer.searchParams.get('next')).toBe(next);
+  expect(page).toContain("You&#x27;ll come back to request acme/widgets.");
+  expect(page).toMatch(/<input type="hidden" name="next" value="\/request\?repo=acme\/widgets"/);
+
+  const retry = await signInWith(browser, { next: answer.searchParams.get('next') ?? '' }, 'lena');
+  expect(retry.pathname).toBe('/request');
+  expect(retry.searchParams.get('repo')).toBe('acme/widgets');
+});
+
+test('a failed sign-in with no valid next goes back to /sign-in with no next', async () => {
+  const answer = await deniedOnGitHub(new Browser(), { next: '//evil.example' });
+
+  expect(answer.pathname).toBe('/sign-in');
+  expect(answer.searchParams.has('next')).toBe(false);
+});
+
+test('/sign-in takes next from its address, shows where the person comes back to, and drops a bad one', async () => {
+  const good = await (await new Browser().fetch('/sign-in?next=%2Facme%2Fwidgets%2Fsettings')).text();
+  const bad = await (await new Browser().fetch('/sign-in?next=%2F%2Fevil.example')).text();
+
+  expect(good).toContain("You&#x27;ll come back to manage acme/widgets.");
+  expect(good).toMatch(/name="next" value="\/acme\/widgets\/settings"/);
+  expect(bad).not.toContain('name="next"');
+  expect(bad).not.toContain('come back to');
+});

@@ -2,11 +2,11 @@
 
 Good First Token (goodfirsttoken.org) lets people point their own coding
 agent at open source issues that maintainers tagged for outside help. This
-repo will hold the whole thing: the site, the MCP server, and the agent
-skills. Today it holds the design and the workspace the build starts from.
-docs/specs/v1.md is the plan for the build, and ROADMAP.md orders it into
-issues, one per session. docs/how-it-works.md and docs/architecture.md
-describe the code as it is.
+repo holds the whole thing: the site, the MCP server, and the agent
+skills. The first launch is built and live.
+docs/specs/v1.md is the design, and ROADMAP.md orders the work that
+comes next into issues, one per session. docs/how-it-works.md and
+docs/architecture.md describe the code as it is.
 
 - Who it's for, how it looks, how it sounds: brand/brand.md,
   brand/design.md, brand/voice.md

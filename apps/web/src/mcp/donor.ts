@@ -9,6 +9,7 @@ import {
   MAX_WAKES,
   nextClaimState,
   shareOnXUrl,
+  skillUpdate,
   toolRefusal,
   toolResult,
   type ClaimRecord,
@@ -423,8 +424,8 @@ function wakeOut(wake: WakeRecord, origin: string) {
  */
 function skillUpdateFor(yours: string | undefined): ToolOutput<'start_session'>['skillUpdate'] {
   const latest = plugins.goodfirsttoken.version;
-  if (yours === undefined) return { latest, yours: null };
-  return compareVersions(yours, latest) < 0 ? { latest, yours } : null;
+  if (yours === undefined) return skillUpdate(latest, null);
+  return compareVersions(yours, latest) < 0 ? skillUpdate(latest, yours) : null;
 }
 
 /** Compares two versions like 0.6.7, part by part. */

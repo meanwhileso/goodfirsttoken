@@ -8,6 +8,7 @@ import {
   dailyActivity,
   mergeRate,
   saveClaim,
+  saveSubmission,
   setDelisted,
   setPrState,
   setProjectStatus,
@@ -55,6 +56,7 @@ async function work(
   {
     project = repo,
     agent = 'claude-code',
+    model = null,
     ownProject = false,
     claimedAt = t0 - 3 * HOUR,
     opened = claimedAt + HOUR,
@@ -66,6 +68,7 @@ async function work(
   }: {
     project?: string;
     agent?: string;
+    model?: string | null;
     ownProject?: boolean;
     claimedAt?: number;
     opened?: number;
@@ -104,9 +107,34 @@ async function work(
     claim = next.claim;
   }
   await saveClaim(db, claim, 1);
+  if (model !== null) await submitted(claim, model, opened - MINUTE);
   await addPr(db, { claimId: claim.id, pr: ref, openedAt: opened });
   if (state !== 'open') await setPrState(db, claim.id, state, ended);
   return claim;
+}
+
+/** Saves a submit of `claim`'s work that names `model`. */
+async function submitted(claim: ClaimRecord, model: string, at: number): Promise<void> {
+  await saveSubmission(db, {
+    claimId: claim.id,
+    source: 'branch',
+    repo: claim.project,
+    branch: `goodfirsttoken/issue-1-${claim.id}`,
+    commit: 'a'.repeat(40),
+    base: sha,
+    diffFrom: sha,
+    paths: ['src/index.ts'],
+    title: 'Fix it',
+    summary: 'Fixes it.',
+    checks: 'pnpm test',
+    agent: claim.agent,
+    model,
+    additions: 1,
+    deletions: 1,
+    reviewReason: null,
+    submittedAt: at,
+    clearance: null,
+  });
 }
 
 async function people(scope: TallyScope = {}, limit = 50): Promise<Tally[]> {
@@ -278,6 +306,86 @@ describe('the view by agent', () => {
       ['claude-code', 1, 1, 0.5, 1],
       ['codex', 1, 0, 1, 1],
     ]);
+  });
+});
+
+describe('the view by model', () => {
+  async function models(): Promise<Tally[]> {
+    return (await tally(db, 'model', {}, { limit: 50 })).rows;
+  }
+
+  test("counts each model's PRs by the model its claim's latest submit named, with its merge rate", async () => {
+    await work(priya, { model: 'claude-opus-5-5' });
+    await work(kenji, { model: 'claude-opus-5-5', state: 'closed' });
+    await work(kenji, { agent: 'codex', model: 'gpt-5-codex' });
+    await work(sam, { model: 'claude-opus-5-5', ownProject: true });
+
+    expect((await models()).map((r) => [r.key, r.merged, r.closed, r.mergeRate, r.people, r.agent])).toEqual([
+      ['claude-opus-5-5', 1, 1, 0.5, 1, null],
+      ['gpt-5-codex', 1, 0, 1, 1, null],
+    ]);
+  });
+
+  test('folds case, spaces, dots, underscores, slashes, a part in brackets, and a date at the end into one model', async () => {
+    for (const model of [
+      'claude-opus-5-5',
+      'claude-opus-5-5',
+      'Claude Opus 5.5',
+      'claude_opus_5_5',
+      'claude/opus/5.5',
+      'claude-opus-5-5[1m]',
+      'claude-opus-5-5-20261001',
+      'claude-opus-5-5-2026-10-01',
+    ]) {
+      await work(priya, { model });
+    }
+
+    expect((await models()).map((r) => [r.key, r.merged])).toEqual([['claude-opus-5-5', 8]]);
+  });
+
+  test("names a model by the name its PRs from someone else's project named most often", async () => {
+    await work(priya, { model: 'Claude Opus 5.5' });
+    await work(kenji, { model: 'Claude Opus 5.5', state: 'open' });
+    await work(sam, { model: 'claude-opus-5-5' });
+    // Own-project work, and work with no PR yet, don't name it.
+    await work(sam, { model: 'CLAUDE-OPUS-5-5', ownProject: true });
+    await work(sam, { model: 'CLAUDE-OPUS-5-5', ownProject: true });
+    await work(sam, { model: 'CLAUDE-OPUS-5-5', ownProject: true });
+    for (let i = 0; i < 3; i += 1) {
+      const claim = await work(kenji, { pr: false });
+      await submitted(claim, 'claude opus 5.5', t0);
+    }
+
+    expect((await models()).map((r) => [r.key, r.merged, r.opened])).toEqual([['Claude Opus 5.5', 2, 3]]);
+  });
+
+  test('leaves out a model with no PR yet, or only PRs on the claimant’s own project', async () => {
+    const claim = await work(priya, { pr: false });
+    await submitted(claim, 'gpt-5-codex', t0);
+    await work(sam, { model: 'grok-5', ownProject: true });
+
+    expect(await models()).toEqual([]);
+  });
+
+  test('counts a PR for the model its latest submit named', async () => {
+    const claim = await work(priya, { model: 'claude-sonnet-5-5' });
+    await submitted(claim, 'claude-opus-5-5', t0);
+
+    expect((await models()).map((r) => [r.key, r.merged])).toEqual([['claude-opus-5-5', 1]]);
+  });
+
+  test('keeps versions of a model apart', async () => {
+    await work(priya, { model: 'claude-opus-5-5' });
+    await work(priya, { model: 'claude-opus-5' });
+
+    expect((await models()).map((r) => r.key).sort()).toEqual(['claude-opus-5', 'claude-opus-5-5']);
+  });
+
+  test('leaves out a PR whose claim has no submit on record', async () => {
+    await work(priya);
+    await work(kenji, { model: 'gpt-5-codex' });
+
+    expect((await models()).map((r) => [r.key, r.merged])).toEqual([['gpt-5-codex', 1]]);
   });
 });
 

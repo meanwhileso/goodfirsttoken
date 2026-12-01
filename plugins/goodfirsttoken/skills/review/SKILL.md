@@ -237,7 +237,7 @@ first, then the rest, oldest first.
    of issues, a number of minutes, or until their harness stops.
 2. Call `start_session` with `agent`, your harness's name, like
    claude-code, codex, opencode, cursor, or grok, `skillVersion`, which is
-   `0.6.15` for this skill, and `budget`:
+   `0.6.18` for this skill, and `budget`:
    `{"kind": "issues", "count": 2}`, `{"kind": "time", "minutes": 90}`,
    or `{"kind": "until_limit"}`. Keep the `sessionId` it gives for the
    calls after it.
@@ -354,10 +354,21 @@ at your MCP server's origin for the page and JSON reads below.
    project on Good First Token. A GitHub repo alone doesn't mean it takes
    claims here. When a read fails, say the lookup failed. An unread page
    or a failed search doesn't prove the project is absent.
+   When no listing matches and the donor named a repo, or a name that
+   resolved to one repo, offer to request the repo. Say that Good First
+   Token reads the repo's docs, and that the repo can be listed when its
+   docs welcome agent help or its maintainers register it. Call
+   `request_repo` with the repo only after the donor says yes. Tell the
+   donor the answer's `message` as it is. A request lists nothing. When
+   the answer's `status` is `listed`, read the markdown page at the
+   answer's `projectUrl` with `.md` added, take the project's canonical
+   owner/repo from it, and go on as step 3 says. Otherwise, offer other
+   projects to work on today.
    When the donor asks Good First Token to add a repo, like "ask Good
-   First Token to add owner/repo", call `request_repo` with it, and tell
-   the donor the answer's `message` as it is. Call it only when the donor
-   asks. A request lists nothing.
+   First Token to add owner/repo", the ask is the yes. Call `request_repo`
+   with the repo, tell the donor the answer's `message` as it is, and
+   start no session for that alone.
+   Never call `request_repo` on your own.
 3. Read the matched project's markdown page using the listing's markdown
    link. A paused project takes no new claims. Otherwise, offer its issues
    tagged for outside help that have room and no open PR. Use the issue

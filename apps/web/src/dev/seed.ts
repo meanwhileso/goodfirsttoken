@@ -1,8 +1,9 @@
-import { githubRepoId, newClaim, nextClaimState, type ClaimRecord } from '@goodfirsttoken/core';
+import { delistedReason, githubRepoId, newClaim, nextClaimState, type ClaimRecord } from '@goodfirsttoken/core';
 import { env } from 'cloudflare:workers';
 import { siteOrigin } from '../auth/settings';
 import {
   addCandidate,
+  addPolicyChange,
   addPr,
   addRequest,
   blockDonor,
@@ -11,6 +12,7 @@ import {
   getClaim,
   getLiveRequest,
   listIssueClaims,
+  listPolicyChanges,
   listWakes,
   markEndedOffered,
   recordWakeRun,
@@ -21,7 +23,9 @@ import {
   saveIssues,
   savePerson,
   saveSubmission,
+  setDelisted,
   setPrState,
+  setProjectStatus,
   sortFollowUps,
 } from '../db';
 import { readRepo } from '../projects/repo';
@@ -30,6 +34,8 @@ import { devOnlyRequest } from './gate';
 import {
   SAMPLE_BLOCKED,
   SAMPLE_CANDIDATES,
+  SAMPLE_PAUSED_PROJECT,
+  SAMPLE_POLICY_CHANGE,
   SAMPLE_CLAIMS,
   SAMPLE_FOLLOWED,
   SAMPLE_HISTORY,
@@ -164,6 +170,46 @@ export async function seedSampleWork(): Promise<{
     if (found) candidates += 1;
   }
 
+  // The sync delisted a project and paused it for Good First Token, and a
+  // listed project's docs read differently now, so the admin queue has a
+  // pause and a policy change to decide. Both go in once.
+  const ledger = SAMPLE_PAUSED_PROJECT;
+  const paused = await createProject(
+    env.DB,
+    {
+      repo: ledger.repo,
+      status: 'approved',
+      source: 'registered',
+      policy: null,
+      settings: { tags: [...ledger.tags] },
+      addedBy: ledger.addedBy.githubId,
+    },
+    now,
+  );
+  if (paused) {
+    await setProjectStatus(env.DB, ledger.repo, { status: 'paused', reason: delistedReason(ledger.repo, 'archived'), changedBy: null }, now);
+    await setDelisted(env.DB, ledger.repo, delistedReason(ledger.repo, 'archived'), now);
+  }
+  const change = SAMPLE_POLICY_CHANGE;
+  if (!(await listPolicyChanges(env.DB, 'waiting')).some((waiting) => waiting.repo === change.repo)) {
+    await addPolicyChange(
+      env.DB,
+      {
+        repo: change.repo,
+        facts: { stars: 640, createdAt: now - 3 * 365 * DAY_MS, pushedAt: now - 5 * HOUR_MS, ownerCreatedAt: now - 6 * 365 * DAY_MS },
+        policy: {
+          quote: change.policy.quote,
+          url: `https://github.com/${change.repo}/blob/main/${change.policy.path}`,
+          tier: change.policy.tier,
+        },
+        sources: [],
+        aiSentences: [],
+        moreAiSentences: 0,
+      },
+      now,
+    );
+  }
+
   // A request keeps its repo by GitHub's ID, so the seed reads it from the
   // GitHub fake, as anyone may read a public repo. A request for a listed
   // project goes in directly, as one made before the project was listed.
@@ -196,7 +242,8 @@ export async function seedSampleWork(): Promise<{
 }
 
 // Stores a claim whose PR opened and then merged or closed `daysAgo` days
-// before `now`, as the issue room and the PR job would have left it, once.
+// before `now`, with the work it submitted, as the issue room and the PR job
+// would have left it, once.
 // Its end is marked offered, so no session offers it to the donor, and a
 // closed one's issue isn't due to be read again.
 async function addHistory(sample: SampleHistory, now: number): Promise<boolean> {
@@ -227,6 +274,26 @@ async function addHistory(sample: SampleHistory, now: number): Promise<boolean> 
     claim = next.claim;
   }
   await saveClaim(env.DB, claim, 1);
+  await saveSubmission(env.DB, {
+    claimId: claim.id,
+    source: 'branch',
+    repo: `${sample.person.login}/${sample.project.split('/')[1] ?? ''}`,
+    branch: `goodfirsttoken/issue-${String(sample.issue)}-${claim.id}`,
+    commit: 'd00d'.repeat(10),
+    base: START_COMMIT,
+    diffFrom: START_COMMIT,
+    paths: ['README.md'],
+    title: `Fix #${String(sample.issue)}`,
+    summary: 'A sample fix.',
+    checks: 'Ran the tests.',
+    agent: sample.agent,
+    model: sample.model,
+    additions: 12,
+    deletions: 3,
+    reviewReason: null,
+    submittedAt: opened - MINUTE_MS,
+    clearance: null,
+  });
   await addPr(env.DB, { claimId: claim.id, pr, openedAt: opened });
   await setPrState(env.DB, claim.id, sample.outcome, ended);
   await rereadDone(env.DB, claim.id);

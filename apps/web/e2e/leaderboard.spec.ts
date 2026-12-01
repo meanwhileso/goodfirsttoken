@@ -101,6 +101,22 @@ test('by agent shows Claude Code, Codex, OpenCode, Grok Bot, and Cursor side by 
   await expect(bar('cursor').locator('.board-bar__value')).toHaveText('100% · 2 merged');
 });
 
+test('by model counts each model the agents named, with names that differ only in case and punctuation as one', async ({
+  page,
+}) => {
+  await openBoard(page);
+
+  await choose(page, 'by model');
+
+  const bar = (model: string) =>
+    panel(page).locator('.board-bar').filter({ has: page.locator('.board-bar__name', { hasText: new RegExp(`^${model}$`) }) });
+  // claude-opus-5-5: priya's merge and closed PR, one named Claude Opus 5.5,
+  // and arjun's merge. sample-maintainer's own-project merges don't count.
+  await expect(bar('claude-opus-5-5').locator('.board-bar__value')).toHaveText('67% · 2 merged');
+  await expect(bar('gpt-5.1-codex').locator('.board-bar__value')).toHaveText('50% · 1 merged');
+  await expect(panel(page).locator('.board-bar__name', { hasText: 'Claude Opus 5.5' })).toHaveCount(0);
+});
+
 test('by project shows each project with a page, the people who helped, and its own maintainers apart', async ({ page }) => {
   await openBoard(page);
 
@@ -126,7 +142,7 @@ for (const width of WIDTHS) {
     await page.evaluate(() => document.fonts.ready);
 
     expect(await scrollsSideways(page)).toBe(false);
-    for (const view of ['all time', 'by agent', 'by project']) {
+    for (const view of ['all time', 'by agent', 'by model', 'by project']) {
       await choose(page, view);
       expect(await scrollsSideways(page), view).toBe(false);
     }
@@ -134,6 +150,21 @@ for (const width of WIDTHS) {
 
     // As for the homepage: up to 2% of pixels may differ, for antialiasing.
     await expect(page).toHaveScreenshot(`leaderboard-${String(width)}.png`, {
+      fullPage: true,
+      animations: 'disabled',
+      caret: 'hide',
+      maxDiffPixelRatio: 0.02,
+    });
+  });
+
+  test(`by model matches its screenshot at ${String(width)}px`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width, height: 900 });
+    await openBoard(page);
+    await page.evaluate(() => document.fonts.ready);
+    await choose(page, 'by model');
+
+    await expect(page).toHaveScreenshot(`leaderboard-by-model-${String(width)}.png`, {
       fullPage: true,
       animations: 'disabled',
       caret: 'hide',

@@ -1,4 +1,4 @@
-import { agentName, count, githubId, githubLogin, mustParse, repoName } from '@goodfirsttoken/core';
+import { agentName, count, githubId, githubLogin, modelName, mustParse, repoName } from '@goodfirsttoken/core';
 import { checkTime } from './shared';
 import { CLAIM_SHOWN, SHOWN } from './shown';
 import { HAS_PAGE } from './waiting';
@@ -16,8 +16,8 @@ import { HAS_PAGE } from './waiting';
 
 const DAY = 24 * 60 * 60 * 1000;
 
-/** What the rows group by: people, agents, or projects. */
-export type TallyGroup = 'person' | 'agent' | 'project';
+/** What the rows group by: people, agents, models, or projects. */
+export type TallyGroup = 'person' | 'agent' | 'model' | 'project';
 
 /** Which work counts. Each part left out means no limit on it. */
 export interface TallyScope {
@@ -29,16 +29,19 @@ export interface TallyScope {
   person?: number;
 }
 
-/** One row of counts: a person, an agent, or a project. */
+/** One row of counts: a person, an agent, a model, or a project. */
 export interface Tally {
-  /** A person's GitHub ID, an agent's name, or a project's code repo as it was saved. */
+  /**
+   * A person's GitHub ID, an agent's name, a model's most common name in the
+   * scope, or a project's code repo as it was saved.
+   */
   key: string;
-  /** A person's login now. Null for an agent or a project. */
+  /** A person's login now. Null for an agent, a model, or a project. */
   login: string | null;
   /**
    * The agent of the latest PR from someone else's project that merged in
    * the scope, or else of the latest PR in it, or else of the latest claim
-   * in it on someone else's project. Null for an agent's row.
+   * in it on someone else's project. Null for an agent's or a model's row.
    */
   agent: string | null;
   /** PRs merged, from claims on someone else's project. What the rows rank by. */
@@ -85,14 +88,44 @@ interface TallyRow {
   total: number;
 }
 
-// What each group's rows are keyed by, over a claim `c`, and how a row is
-// named and filtered once its counts are in. A project's row shows only
-// while the project has a page, and a person's names their login now.
-const GROUPS: Record<TallyGroup, { key: string; join: string; name: string }> = {
-  person: { key: 'c.github_id', join: 'JOIN people pe ON pe.github_id = keys.k', name: 'pe.login' },
-  agent: { key: 'c.agent', join: '', name: 'NULL' },
+// A model's name folded for grouping: lowercased, with a part in brackets
+// at its end dropped, each run of spaces, dots, underscores, and slashes
+// made one hyphen, and a date at its end dropped. So `Claude Opus 5.5`,
+// `claude-opus-5-5`, `claude-opus-5-5[1m]`, and `claude-opus-5-5-20261001`
+// are one model. Each submission's claim ID, its model as the agent named
+// it, and the model folded.
+const MODELS = `(SELECT claim_id, model,
+    CASE
+      WHEN f GLOB '*-20[0-9][0-9][01][0-9][0-3][0-9]' THEN substr(f, 1, length(f) - 9)
+      WHEN f GLOB '*-20[0-9][0-9]-[01][0-9]-[0-3][0-9]' THEN substr(f, 1, length(f) - 11)
+      ELSE f
+    END AS folded
+  FROM (SELECT claim_id, model, trim(replace(replace(replace(replace(replace(replace(replace(
+      lower(CASE WHEN model GLOB '?*[[]*]' THEN substr(model, 1, instr(model, '[') - 1) ELSE model END),
+      ' ', '-'), '.', '-'), '_', '-'), '/', '-'), '--', '-'), '--', '-'), '--', '-'), '-') AS f
+    FROM submissions))`;
+
+// What each group's rows are keyed by, over a claim `c`, which claims it
+// takes, and how a row is named and filtered once its counts are in. A
+// model's rows take the claims with a submit, by the model of the latest
+// one. A model shows only with a PR in the scope from someone else's
+// project, so a name shows only once it is on GitHub, and it is named by
+// its most common name among those PRs. A project's row shows only while
+// the project has a page, and a person's names their login now.
+const GROUPS: Record<TallyGroup, { key: string; from: string; join: string; name: string }> = {
+  person: { key: 'c.github_id', from: '', join: 'JOIN people pe ON pe.github_id = keys.k', name: 'pe.login' },
+  agent: { key: 'c.agent', from: '', join: '', name: 'NULL' },
+  model: {
+    key: 'm.folded',
+    from: `JOIN ${MODELS} m ON m.claim_id = c.id`,
+    join: '',
+    name: `(SELECT model FROM scoped
+      WHERE scoped.k = keys.k AND own_project = 0 AND (merged_in OR closed_in OR opened_in)
+      GROUP BY model ORDER BY COUNT(*) DESC, model LIMIT 1)`,
+  },
   project: {
     key: 'lower(c.project)',
+    from: '',
     join: `JOIN projects p ON p.repo = keys.k AND ${HAS_PAGE}`,
     name: 'p.repo',
   },
@@ -133,18 +166,19 @@ export async function tally(
   // a range, claims_by_project a project, and claims_by_person a person.
   const prs = [...claims, ...(range ? [`(${within('p.opened_at')} OR ${within('p.closed_at')})`] : [])];
   const made = [...claims, ...(range ? [within('c.claimed_at')] : [])];
-  const { key, join, name } = GROUPS[group];
+  const { key, from, join, name } = GROUPS[group];
   const where = (parts: string[]) => (parts.length === 0 ? '' : `${parts.join(' AND ')} AND`);
+  const filter = (parts: string[]) => (parts.length === 0 ? '' : `WHERE ${parts.join(' AND ')}`);
 
   const { results } = await db
     .prepare(
       `WITH scoped AS (
-         SELECT ${key} AS k, c.github_id, c.agent, lower(c.project) AS project, c.own_project,
-           p.opened_at, p.closed_at,
+         SELECT ${key} AS k, ${group === 'model' ? 'm.model' : 'NULL'} AS model, c.github_id, c.agent,
+           lower(c.project) AS project, c.own_project, p.opened_at, p.closed_at,
            (p.state = 'merged' AND ${within('p.closed_at')}) AS merged_in,
            (p.state = 'closed' AND ${within('p.closed_at')}) AS closed_in,
            ${within('p.opened_at')} AS opened_in
-         FROM prs p JOIN claims c ON c.id = p.claim_id
+         FROM prs p JOIN claims c ON c.id = p.claim_id ${from}
          WHERE ${where(prs)} ${SHOWN}
        ),
        ranked AS (
@@ -168,7 +202,7 @@ export async function tally(
        worked AS (
          SELECT ${key} AS k, COUNT(DISTINCT lower(c.issue_repo) || '#' || c.issue_number) AS issues,
            SUM(c.token_estimate) AS tokens, MAX(c.claimed_at) AS last_claimed, c.agent AS agent
-         FROM claims c
+         FROM claims c ${from}
          WHERE ${where(made)} c.own_project = 0 AND ${CLAIM_SHOWN}
          GROUP BY k
        ),
@@ -181,7 +215,7 @@ export async function tally(
        FROM keys ${join}
        LEFT JOIN counts ON counts.k = keys.k
        LEFT JOIN worked ON worked.k = keys.k
-       ${onlyMerged ? 'WHERE counts.merged > 0' : ''}
+       ${filter([...(onlyMerged ? ['counts.merged > 0'] : []), ...(group === 'model' ? ['name IS NOT NULL'] : [])])}
        ORDER BY merged DESC, counts.last_merged, name, keys.k
        LIMIT ?5`,
     )
@@ -194,9 +228,15 @@ export async function tally(
       const merged = mustParse(count, row.merged, 'merged');
       const closed = mustParse(count, row.closed, 'closed');
       return {
-        key: group === 'project' ? mustParse(repoName, row.name, 'project') : String(row.k),
+        key:
+          group === 'project'
+            ? mustParse(repoName, row.name, 'project')
+            : group === 'model'
+              ? mustParse(modelName, row.name, 'model')
+              : String(row.k),
         login: group === 'person' ? mustParse(githubLogin, row.name, 'login') : null,
-        agent: group === 'agent' || row.agent === null ? null : mustParse(agentName, row.agent, 'agent'),
+        agent:
+          group === 'agent' || group === 'model' || row.agent === null ? null : mustParse(agentName, row.agent, 'agent'),
         merged,
         closed,
         opened: mustParse(count, row.opened, 'opened'),

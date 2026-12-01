@@ -4,8 +4,8 @@ Every product rule Good First Token follows, as the code does it today. The
 plan for what comes next is in [specs/v1.md](specs/v1.md). When a piece of the
 plan is built, its rules move here in the same pull request.
 
-Nothing is live yet. The site serves the homepage, the projects list, each
-project's page, each issue's page, sign-in with GitHub, the signed-in
+The site serves the homepage, the projects list, each project's page, each
+issue's page, sign-in with GitHub, the signed-in
 person's review queue at `/me`, the page for maintainers at `/maintainers`,
 the MCP server's sign-in for agents with the donor's tools, the maintainer's
 tools, and the admins' tools, with views for hosts that support MCP Apps,
@@ -69,7 +69,20 @@ are.
 
 - `/sign-in` has one button, Sign in with GitHub. It sends the person to
   GitHub, which asks them to give Good First Token `public_repo` and nothing
-  else, and then back to `/auth/callback/github`. They land on `/me`.
+  else, and then back to `/auth/callback/github`. They land on `/me`, or on
+  the page `next` names, as the next entry says.
+- **Coming back.** `POST /auth/sign-in` and `/sign-in` take an optional
+  `next`. It is used only when, as sent, it is exactly
+  `/request?repo=<owner>/<repo>`, `/maintainers/add?repo=<owner>/<repo>`, or
+  `/<owner>/<repo>/settings`. Owner is 1 to 39 letters, digits, and hyphens.
+  Repo is 1 to 100 letters, digits, hyphens, dots, and underscores, and
+  isn't `.` or `..`. Anything else, including an encoded slash, lands on
+  `/me`. `next` rides in Better Auth's `callbackURL`, in the state row that
+  ties sign-in to the browser, so GitHub never sees it. A sign-in that fails
+  goes back to `/sign-in` with the same `next`, and the page says where the
+  person comes back to. One function checks it, `checkNext` in
+  `apps/web/src/auth/next.ts`, and pages that offer sign-in will build
+  `next` with `nextFor`.
 - Sign-in uses PKCE, and a state tied to the browser that started it by a
   cookie that lasts 5 minutes. So a sign-in has 5 minutes to come back from
   GitHub. One that fails, took longer, or was started in another browser
@@ -1749,9 +1762,8 @@ remove projects at their maintainers' request, and add repos to the
 crawler's seed list, from their agent with seven tools listed only for
 admins, or from the [admin pages](#the-admin-pages). Both go through the
 same actions, so the rules below hold for both. The pages have no form for
-pausing or the seed list yet, remove a repo only from a request to be
-removed, and don't show the pauses and policy changes that wait in the
-queue.
+pausing or the seed list yet, and remove a repo only from a request to be
+removed.
 
 - Every action first checks the caller's admin permission, under
   [Permissions](#permissions), before it reads or writes anything. Anyone
@@ -2124,17 +2136,27 @@ is in [brand/brief-website.md](../brand/brief-website.md).
   `/_serverFn/`, which anyone can call, and it gives the same nothing.
 - The nav links `/admin` for admins only.
 - The page shows the maintainers' requests to be removed, the crawler's
-  finds, and the registrations waiting, each with the repo's facts from
-  GitHub, read with the token from the admin's
+  finds, the registrations waiting, the pauses Good First Token made, and
+  the policy changes, each with the repo's facts from GitHub when the
+  queue has them, read with the token from the admin's
   own sign-in on the site. When GitHub doesn't answer about a repo, its
   item says so, and to load the page again. When GitHub no longer takes
   that token, the queue shows no facts, a form that asks GitHub changes
   nothing, and the page says to sign in again. Beside them are
   the projects listed from a policy, a form to list one by hand, and the
   blocked donors, with a form to block one and a button to lift each block.
-- It doesn't show the pauses and policy changes in the queue yet. The
-  admin's agent reads them with `admin_queue`, under
-  [The admin queue](#the-admin-queue).
+- A pause shows its reason, which its maintainers read, the pause it took
+  over when it did, and the line the crawler read as a ban and the
+  sentences that name AI when the crawler made it. Resume lifts it, and
+  Keep paused keeps it as the admin's own pause and needs a reason, as
+  `admin_decide` does. A policy change shows the policy the project is
+  listed from beside the one its docs give now, why it was sent, and what
+  the crawler or the model reader read. Its form takes the tier, and
+  List from its new policy lists the project from the new policy, keeping
+  its settings, as `admin_decide` does. Keep the listing needs a reason. A
+  change whose docs give no policy has no list button. While the sync has
+  the project delisted, the item shows why and shows nothing read from its
+  repo, as the queue does.
 - It shows the queue a page at a time, as `admin_queue` does, of the kinds
   it shows, with the same bound on items and calls to GitHub, and says how
   many more wait. Each section counts the items it shows on this page.
@@ -2454,11 +2476,14 @@ token or other donor's ever does their work.
 - The skill sends its own version as `skillVersion`, its plugin's version,
   which the build writes into it. When it is older than the donor plugin's
   version this server was built with, or missing, as from skills before
-  the field, the answer has `skillUpdate`, with the latest version and the
-  skill's own, and its text tells the agent to tell the donor before it
-  claims anything, with the commands to update in Claude Code and with
-  `npx skills`. So a donor hears of an update before any work, not from a
-  refused submit after it. It is a notice, not a refusal: the session
+  the field, the answer has `skillUpdate`, with the latest version, the
+  skill's own, the `commands` to update in Claude Code and with
+  `npx skills`, and a `message`. The message tells the agent to tell the
+  donor before it claims anything, names each command, says to restart
+  Claude Code after its update, and is the answer's text for the notice.
+  Claude Code hands its agent the structured result and leaves out the
+  text, so the whole notice is in the result. So a donor hears of an
+  update before any work. It is a notice, not a refusal: the session
   starts either way.
 - The unfinished claims are the donor's claims working or paused now, from
   any session: the paused ones first, then the rest, newest first. The
@@ -5450,9 +5475,9 @@ claims. What it shows is in [brand/brief-website.md](../brand/brief-website.md).
 The homepage's merged this week, a project's top helpers, and a
 [person's page](#a-persons-page) count the same way, with the same rules.
 
-**The views** are four chips over the rows: `this week`, `all time`,
-`by agent`, and `by project`. The page loads all four, and shows this week
-first. Each shows its first 50 rows, and says how many there are past
+**The views** are five chips over the rows: `this week`, `all time`,
+`by agent`, `by model`, and `by project`. The page loads all five, and
+shows this week first. Each shows its first 50 rows, and says how many there are past
 that. It doesn't page.
 
 **What counts**
@@ -5506,6 +5531,24 @@ and its PRs merged. A PR counts for the agent its claim named. The five
 always show, and one with no work yet comes after the rest, with `none
 yet`. Any other agent with work shows too. Own-project work doesn't count
 here.
+
+**By model** ranks models by the PRs merged from claims whose work named
+them, of all time. Each has a bar for its merge rate, and its PRs merged,
+as by agent. A PR counts for the model its claim's latest submit named, so
+a fix after review that names another model moves the PR to it. A claim
+with no submit has no model, and counts here for nothing.
+
+- A model's name is folded for grouping. It is lowercased, a part in
+  brackets at its end is dropped, each run of spaces, dots, underscores,
+  and slashes becomes one hyphen, and a date at its end, like `-20261001`
+  or `-2026-10-01`, is dropped. So `Claude Opus 5.5`, `claude-opus-5-5`,
+  `claude-opus-5-5[1m]`, and `claude-opus-5-5-20261001` are one row, and
+  `claude-opus-5` is another.
+- A model has a row once it has a PR from someone else's project, so a
+  name shows only once its PR is on GitHub. The row shows the name those
+  PRs named most often, the first by sort order on a tie.
+- Own-project work doesn't count here. With no model yet, the view says
+  so.
 
 **By project** ranks projects by the PRs merged from other people's claims
 on them, of all time. Each row shows the people who helped with a merged
@@ -5693,7 +5736,9 @@ GitHub fake's sample people and its made-up repos under `sample-owner`.
   `sample-owner/sample-bundler` is listed from its AI policy by
   `sample-admin`, quoting the CONTRIBUTING file of the GitHub fake's repo,
   and the rest are registered by their maintainers. It puts a crawler find
-  in the admin queue. Then it makes the sample
+  in the admin queue, a policy change for `sample-owner/sample-bundler`, and
+  a pause for `sample-owner/sample-ledger`, which the sync delisted as
+  archived and paused for Good First Token. The ledger has no page. Then it makes the sample
   claims through their issue rooms, with a line each, so their events reach
   the feeds as real ones do. Five of the claims open a PR that merges at
   once, so they count as merged in the week they were seeded.
@@ -5939,11 +5984,17 @@ finish the work. follow carries the same rules too.
 - Each refusal a donor's tool can give has an entry with what to do.
 
 **give** spends a session's budget. When the donor names a project, it
-offers that project's tagged issues. Otherwise, it asks `suggest_issues`
-for three issues, shows each with its tag, claimants, slots, PR mode, and tough
-badge, and lets the donor pick one or more. When a pick's project has a
-CLA, it shows the link, and sends `claConfirmed` only once the donor
-confirmed they signed it. It claims the first
+offers that project's tagged issues. When the donor named a repo that
+isn't listed, it offers to request it, and calls `request_repo` only on
+the donor's yes. It tells the donor the answer's message, goes on to the
+project's issues when the repo is listed, and otherwise offers other
+projects. Asked directly, like "ask Good First Token to add owner/repo",
+it calls `request_repo` with no session and tells the donor the message.
+With no project named, it asks `suggest_issues` for three issues, shows
+each with its tag, claimants, slots, PR mode, and tough badge, and lets
+the donor pick one or more. When a pick's project has a CLA, it shows the
+link, and sends `claConfirmed` only once the donor confirmed they signed
+it. It claims the first
 pick with the rest as the queue, and claims the next pick once a claim is
 submitted or released, with `claConfirmed` when the donor confirmed that
 pick's CLA, until the budget is spent or the donor stops. Then it shows

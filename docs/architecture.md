@@ -2169,8 +2169,9 @@ Merge rate reads the same index.
 Some views have no index of their own. The leaderboard's this week reads
 its PRs through `prs_by_opened` and `prs_by_closed` at once, but counts
 issues worked by scanning every claim, since no index leads with the claim
-time. The all-time views, the leaderboard by agent, and the leaderboard by
-project scan `claims` and look up each PR by key. A person's registered
+time. The all-time views, the leaderboard by agent, by model, and by
+project scan `claims` and look up each PR by key. By model also looks up
+each claim's submission by key, to fold its model's name. A person's registered
 projects read `projects_by_status`, since no index leads with who added a
 project. Hiding blocked donors looks up `donor_blocks` by key.
 Hiding what the sync delisted looks up `issue_syncs` by key. Hiding what

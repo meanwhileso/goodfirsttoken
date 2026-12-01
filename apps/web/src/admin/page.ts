@@ -1,4 +1,5 @@
 import {
+  delistingText,
   describeProblems,
   tools,
   validate,
@@ -56,6 +57,10 @@ export interface AdminPage {
   now: number;
   candidates: QueueItem[];
   registrations: QueueItem[];
+  /** Projects Good First Token paused on its own, which only an admin can resume. */
+  pauses: QueueItem[];
+  /** Listings whose policy the crawler reads differently now. */
+  policyChanges: QueueItem[];
   /** Maintainers' requests to be removed, waiting for an admin. */
   removals: QueueItem[];
   listings: PolicyListing[];
@@ -86,15 +91,21 @@ export interface AdminPageParams extends NoticeParams {
   after?: string;
 }
 
-/** The kinds of item /admin shows. The admin's agent reads the others with `admin_queue`. */
-const PAGE_KINDS = ['removal', 'candidate', 'registration'] as const;
+/** The kinds of item /admin shows, which is every kind `admin_queue` lists. */
+const PAGE_KINDS = ['removal', 'candidate', 'registration', 'pause', 'policy_change'] as const;
 
 /** A kind of item /admin shows. */
 export type PageKind = (typeof PAGE_KINDS)[number];
 
 /** The counts of the kinds /admin shows. */
 function pageKinds(counts: KindCounts): Record<PageKind, number> {
-  return { removal: counts.removal, candidate: counts.candidate, registration: counts.registration };
+  return {
+    removal: counts.removal,
+    candidate: counts.candidate,
+    registration: counts.registration,
+    pause: counts.pause,
+    policy_change: counts.policy_change,
+  };
 }
 
 export type AdminPageResult = { state: 'ready'; page: AdminPage } | { state: 'signed_out' } | { state: 'not_found' };
@@ -169,6 +180,8 @@ export async function loadAdminPage(
         now: Date.now(),
         candidates: items.filter((item) => item.kind === 'candidate'),
         registrations: items.filter((item) => item.kind === 'registration'),
+        pauses: items.filter((item) => item.kind === 'pause'),
+        policyChanges: items.filter((item) => item.kind === 'policy_change'),
         removals: items.filter((item) => item.kind === 'removal'),
         listings,
         blocked,
@@ -228,6 +241,13 @@ function nothingChanged(problems: Parameters<typeof describeProblems>[0]): strin
   return `Nothing changed. ${describeProblems(problems).split('\n').join('. ')}.`;
 }
 
+/** What a Keep or Reject with no reason says, in the words of the form's own button. */
+function keepNeedsReason(id: string | undefined): string {
+  if (id?.startsWith('pause_')) return 'Keeping it paused needs a reason.';
+  if (id?.startsWith('pchg_')) return 'Keeping the listing needs a reason.';
+  return 'A rejection needs a reason.';
+}
+
 type Said<N extends ToolName> = (value: ToolOutputInput<N>) => string;
 
 function said<N extends ToolName>(outcome: Outcome<N>, success: Said<N>): string {
@@ -248,10 +268,27 @@ async function runForm(caller: Caller, form: FormData, now: number): Promise<str
     });
     if (!input.ok) {
       return input.problems.some((p) => p.field === 'reason') && decision === 'reject'
-        ? 'Nothing changed. A rejection needs a reason.'
+        ? `Nothing changed. ${keepNeedsReason(field(form, 'id'))}`
         : nothingChanged(input.problems);
     }
     return said(await adminDecide(caller, input.value, now), (out) => {
+      if (out.kind === 'pause') {
+        if (out.decision === 'reject') return `Kept ${out.repo} paused, as your pause. Its maintainers see your reason.`;
+        const outcome =
+          out.status === 'paused'
+            ? `Lifted Good First Token's pause on ${out.repo}, and put back the pause it took over, for whoever made it to lift.`
+            : `Resumed ${out.repo}. Status: ${out.status}.`;
+        if (out.delisted == null) return outcome;
+        if (out.status === 'paused') return `${outcome} ${delistingText(out.delisted)}`;
+        return out.delisted.onDoNotList
+          ? `Resumed ${out.repo}. It stays off the site while its repo is on the do-not-list.`
+          : `Resumed ${out.repo}. ${out.delisted.reason} It stays off the site while GitHub shows it this way, and the next sync pauses it again.`;
+      }
+      if (out.kind === 'policy_change') {
+        return out.decision === 'reject'
+          ? `Kept the listing of ${out.repo} as it was. The change leaves the queue.`
+          : `Listed ${out.repo} from its new policy.`;
+      }
       if (out.kind === 'registration') {
         return out.status === 'approved'
           ? `Approved ${out.repo}. It is listed now.`
