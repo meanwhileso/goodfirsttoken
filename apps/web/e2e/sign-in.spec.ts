@@ -63,3 +63,27 @@ test('in development, the dev sign-in signs in as a sample person in one request
   await expect(nav(page).getByRole('link', { name: '@kenji' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your queue');
 });
+
+// Signs in as @ines, whom no other test signs out. The pages `next` names
+// don't exist yet, so the test checks where the browser lands, not the page.
+test('signing in from a link with a next comes back to that page with the repo in it', async ({ page }) => {
+  await page.goto('/sign-in?next=%2Frequest%3Frepo%3Dacme%2Fwidgets');
+  await expect(page.getByText("You'll come back to request acme/widgets.")).toBeVisible();
+
+  await page.getByRole('button', { name: 'Sign in with GitHub' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in to the GitHub fake');
+  await page.getByRole('button', { name: '@ines' }).click();
+
+  await page.waitForURL((url) => url.pathname === '/request');
+  expect(new URL(page.url()).searchParams.get('repo')).toBe('acme/widgets');
+});
+
+test('a next that is not one of the three pages is dropped, and sign-in lands on /me', async ({ page }) => {
+  await page.goto('/sign-in?next=%2F%2Fevil.example');
+  await expect(page.getByText(/You'll come back to/)).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Sign in with GitHub' }).click();
+  await page.getByRole('button', { name: '@ines' }).click();
+
+  await page.waitForURL((url) => url.pathname === '/me');
+});
