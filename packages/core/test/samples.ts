@@ -273,6 +273,7 @@ export const samples: Samples = {
       clone: { url: `https://github.com/${repo}.git`, commit: sha },
       branch: { name: 'goodfirsttoken/issue-918-c_1', canPush: false },
       resumed: false,
+      inProgress: false,
       skipped: [
         {
           issue: `${repo}#921`,
