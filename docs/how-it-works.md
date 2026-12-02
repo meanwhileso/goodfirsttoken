@@ -3373,6 +3373,46 @@ whether the person has a live request for the repo after the call,
 table. When GitHub doesn't answer, the tool says so as the other donor
 tools do.
 
+**The request pages.** `/request` and the homepage's request card are the
+site's way to ask. They call the same code as `request_repo`.
+
+- The homepage's request card is a `GET /request` form with `repo`. It
+  reads nothing and records nothing.
+- `/request?repo=<repo>` takes the repo as typed, in any form `request_repo`
+  takes, and shows the repo as GitHub names it, with its stars and last
+  push, the status words, the project page when there is one, and the
+  prompt `Ask Good First Token to add <repo>.` with its copy button. A GET
+  reads the repo with the signed-in person's token and the database, and
+  never records.
+- A signed-out visitor's `/request` reads nothing from GitHub and nothing
+  from the database, and sets no cookie. It shows the repo as typed, and
+  "Sign in with GitHub to request it", which starts sign-in with
+  `next=/request?repo=<owner>/<repo>`, so sign-in comes back to the page.
+- Request and Withdraw post to `/request`. A post has to carry the site's
+  own `Origin`, or it is refused with `403`. Signed out, it goes to sign-in
+  and comes back to the repo. Signed in, it runs `requestRepo` as the
+  person, and sends them back to `/request` with a notice signed for that
+  person, as `/me` does: the status words and a link to `/me`, or the
+  refusal's words.
+- What shows, by state:
+
+| State | What shows |
+|---|---|
+| No `repo` | The input and the check button |
+| Not owner/repo or a GitHub link | "Type a repo as owner/repo, or paste its GitHub link." |
+| Not eligible | The reason from `repo_not_eligible`, and no request button |
+| `listed` or `paused` | The status words and a link to the project page, and no request button |
+| Not listed, not yet requested | The status words and the request button |
+| Requested by this person | The status, "You asked for it on Nov 3.", and Withdraw |
+| Rate limited | The refusal's words, which name the limit and when the next request can go in |
+| GitHub didn't answer | "GitHub didn't answer. Try again in a minute." |
+| Blocked donor | "Your account can't make requests." |
+| Signed out | The repo as typed, and the sign-in button. Nothing is read from GitHub |
+| Recorded | A notice with the status words and a link to `/me` |
+
+- `/request.md` shows the same states in markdown, for the same person, and
+  is never cached.
+
 ## Your queue on /me
 
 `/me` is the signed-in person's own page: their open PRs and how their
@@ -3477,7 +3517,7 @@ tool say the same, and nothing asks GitHub.
 - A blocked donor's requests are listed, with "Your account can't make
   requests." and no Withdraw.
 - With no request, the section says "No requests yet. Ask your agent to
-  request a repo."
+  request a repo, or request one here", with a link to `/request`.
 - `/me.md` tells an agent how to take a live request back: call
   `request_repo` with the repo and `withdraw: true`.
 - It is read on its own. When the database can't answer, the section says
@@ -5136,6 +5176,16 @@ it shows, and in what order, is in
 - The live section shows `curl -N <site>/live.txt`, which links to
   `/live.txt`.
 
+**The two cards**, under the setup line and before the rail, are side by
+side from 880px and stacked under, the request card first.
+
+- The request card is a `GET /request` form with a `repo` input, labelled
+  "Repo to request", and a `request` button. It reads nothing and sets no
+  cookie. The page it opens is under [Requesting a repo](#requesting-a-repo).
+- The maintainers card links to `/maintainers`.
+- In "projects asking for help", "add yours" links to `/maintainers` and
+  "request one" links to `/request`.
+
 **The wall**
 
 - It starts with the homepage's feed's six newest events, newest first, then
@@ -5906,10 +5956,10 @@ Good First Token's admins.
   standalone skills, and the admin skill is not among them. Naming a plugin
   skill with `--skill`, or setting `INSTALL_INTERNAL_SKILLS=1`, installs its
   plugin copy too. The admin skill holds nothing secret.
-- A plugin's version goes up with every change to its folder, and never goes
-  down. Claude Code users get a change the next time they update the plugin
-  or the marketplace, or automatically if they turned on auto-update for it.
-  The higher version is what lets an update find the change.
+- The release PR assigns each changed plugin one new version for all its
+  pending changes. Merging the PR publishes the installable files. Claude
+  Code picks up the higher version the next time someone updates the plugin
+  or marketplace. With auto-update enabled, the change arrives automatically.
 
 **What every skill does.**
 

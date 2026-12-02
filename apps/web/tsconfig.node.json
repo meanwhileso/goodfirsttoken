@@ -1,6 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    "allowJs": true,
     // The DOM types are for callbacks the Playwright tests run in the browser.
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "types": ["node"]

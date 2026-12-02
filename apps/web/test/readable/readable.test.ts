@@ -127,6 +127,7 @@ describe("every page's markdown version", () => {
     '/maintainers': '/maintainers',
     '/design': '/design',
     '/sign-in': '/sign-in',
+    '/request': '/request',
     '/me': '/me',
     '/admin': '/admin',
     '/@{$user}': '/@priya',

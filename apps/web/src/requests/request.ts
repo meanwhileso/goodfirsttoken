@@ -19,7 +19,7 @@ import {
   listLiveRequests,
   listProjectsWithRepoId,
   storedRepoIds,
-  withdrawRequest,
+  withdrawOwnRequest,
 } from '../db';
 import { gitHubUrls } from '../github';
 import { ownedBySite } from '../issue/path';
@@ -194,6 +194,58 @@ function answerOf(repo: string, status: RequestStatus, requested: boolean, proje
   };
 }
 
+/** What the site's pages show for a repo a person typed, before they request it. */
+export type RequestLook =
+  /** What was typed names no repo. */
+  | { state: 'invalid' }
+  /** An admin blocked the person, so they can't make requests. */
+  | { state: 'blocked' }
+  /** GitHub shows no repo agents can work on, and `reason` says why. */
+  | { state: 'not_eligible'; repo: string; reason: string }
+  | {
+      state: 'ready';
+      /** The repo as GitHub names it now. */
+      repo: string;
+      status: RequestStatus;
+      projectUrl: string | null;
+      /** Whether the person has a live request for it, and when they made it. */
+      requested: boolean;
+      requestedAt: number | null;
+      stars: number;
+      pushedAt: number | null;
+    };
+
+/**
+ * What the request pages show for the repo a person typed: the repo as
+ * GitHub names it, its status, and whether the person already has a live
+ * request. It reads GitHub once, with the person's own token, and the
+ * database, and records nothing, so a GET can show it. A blocked donor reads
+ * as `blocked`, as for a new request. A GitHub error goes on up.
+ */
+export async function lookAtRequest(db: D1Database, caller: Caller, typed: string, origin: string): Promise<RequestLook> {
+  const asked = repoFromRequest(typed, [gitHubUrls().web, 'https://github.com', origin], origin);
+  if (asked === null) return { state: 'invalid' };
+  if ((await getBlock(db, caller.githubId)) !== null) return { state: 'blocked' };
+  const found = await readRepo((await caller.gitHubToken()) ?? '', asked);
+  if (found === null) return { state: 'not_eligible', repo: asked, reason: `GitHub shows no public repo ${asked}, so agents can't work on it.` };
+  const identity = identityOf(found);
+  if (identity === null) throw new Error(`GitHub described ${asked} with no repo ID.`);
+  const why = whyNotRequestable(found);
+  if (why !== null) return { state: 'not_eligible', repo: found.full_name, reason: why };
+  const { status, project } = await statusOf(db, found.full_name, identity);
+  const live = await getLiveRequest(db, caller.githubId, identity.id);
+  return {
+    state: 'ready',
+    repo: found.full_name,
+    status,
+    projectUrl: project === null ? null : `${origin}/${project.repo}`,
+    requested: live !== null,
+    requestedAt: live?.requestedAt ?? null,
+    stars: found.stargazers_count,
+    pushedAt: found.pushed_at === null ? null : Date.parse(found.pushed_at),
+  };
+}
+
 function hhmm(time: number): string {
   return new Date(time).toISOString().slice(11, 16);
 }
@@ -231,11 +283,11 @@ export async function requestRepo(
     // is found by the name GitHub gave when the person asked.
     if (found === null || identity === null) {
       const live = await getLiveRequestByName(db, caller.githubId, asked);
-      if (live !== null) await withdrawRequest(db, live.id, now);
+      if (live !== null) await withdrawOwnRequest(db, caller.githubId, live.id, now);
       return answerOf(live?.repo ?? asked, 'not_listed', false, null, origin);
     }
     const live = await getLiveRequest(db, caller.githubId, identity.id);
-    if (live !== null) await withdrawRequest(db, live.id, now);
+    if (live !== null) await withdrawOwnRequest(db, caller.githubId, live.id, now);
     const { status, project } = await statusOf(db, found.full_name, identity);
     return answerOf(found.full_name, status, false, project, origin);
   }

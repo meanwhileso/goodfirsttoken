@@ -21,7 +21,7 @@ import {
   listRequestedToRead,
   markRequestedRead,
   saveSeedEvidence,
-  withdrawRequest,
+  withdrawOwnRequest,
 } from '../../src/db';
 import worker from '../../src/server';
 import { ServiceGitHub, type Allowance } from '../../src/sync/github';
@@ -1222,7 +1222,7 @@ describe('requested repos', () => {
 
   test("a repo whose requests were all withdrawn, or whose only requester is blocked, isn't queued", async () => {
     const withdrawn = await request(INVITES);
-    await withdrawRequest(db, withdrawn.id, start);
+    await withdrawOwnRequest(db, priya.githubId, withdrawn.id, start);
     await request(CONDITIONS, start, kenji);
     await blockDonor(db, { githubId: kenji.githubId, reason: null, blockedBy: admin.githubId }, start);
     await request(SEED, start, kenji);

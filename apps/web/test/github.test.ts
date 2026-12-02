@@ -1,7 +1,7 @@
 import { createGitHubFake, type GitHubFake } from '@goodfirsttoken/github-fake';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { GitHubError, gitHubGraphQL, gitHubRest, gitHubUrls } from '../src/github';
+import { GitHubError, gitHubGraphQL, gitHubRest, GitHubUnreachable, gitHubUrls } from '../src/github';
 
 // The GitHub fake answers the URLs the config names. It stands in for the
 // global fetch, and throws for any other URL, so nothing reaches the network.
@@ -83,4 +83,19 @@ test("GitHub's refusal comes back as an error with its status and message", asyn
 
   await expect(call).rejects.toThrow(GitHubError);
   await expect(call).rejects.toMatchObject({ status: 404, message: 'Not Found' });
+});
+
+test('a call that gets no answer, like the Workers runtime\'s plain "Network connection lost.", comes back as GitHubUnreachable with the failure as its cause', async () => {
+  const lost = new Error('Network connection lost.');
+  vi.stubGlobal('fetch', () => Promise.reject(lost));
+  const priya = github.tokenFor('priya');
+
+  for (const call of [
+    gitHubRest(priya, 'GET', '/repos/meanwhileso/goodfirsttoken'),
+    gitHubGraphQL(priya, 'query { viewer { login } }'),
+  ]) {
+    await expect(call).rejects.toThrow(GitHubUnreachable);
+    await expect(call).rejects.toMatchObject({ cause: lost });
+    await expect(call).rejects.not.toBeInstanceOf(GitHubError);
+  }
 });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
@@ -68,7 +68,9 @@ async function buildAndWrite(root, options) {
 // Runs the command the way pnpm does, from the repo root, with no URL
 // override and a base of HEAD unless the test sets them.
 function run(root, command, env = {}) {
-  return spawnSync(process.execPath, [SCRIPT, command], {
+  const release = { release: 'prepare', 'contributor-check': 'check', verify: 'verify' }[command];
+  const script = release ? path.join(path.dirname(SCRIPT), 'plugin-release.mjs') : SCRIPT;
+  return spawnSync(process.execPath, [script, release ?? command], {
     cwd: root,
     env: { ...cleanEnv(), GOODFIRSTTOKEN_MCP_URL: '', SKILLS_BASE_REF: 'HEAD', ...env },
     encoding: 'utf8',
@@ -177,7 +179,7 @@ test('the server URL must be a URL', async () => {
   assert.equal(await exists(root, 'skills/goodfirsttoken-give/SKILL.md'), false);
 });
 
-test('pnpm skills:check passes after a build and fails when any generated file is edited by hand', async () => {
+test('the release check passes after a build and fails when any generated file is edited by hand', async () => {
   const root = await makeRepo();
   assert.equal(run(root, 'check').status, 0);
   const generated = [
@@ -279,31 +281,6 @@ test('each plugin has its own version: changing the admin skill needs only the a
     'plugins/goodfirsttoken-admin/ changed since HEAD, so its version in skill-src/plugins.json must be higher than 0.1.0.',
   ]);
   await setVersion(root, 'goodfirsttoken-admin', '0.2.0');
-  await buildAndWrite(root);
-  assert.deepEqual(await checkAgainstHead(root), []);
-});
-
-test('a hand-written file in a plugin folder is covered: editing, adding, or deleting one needs a higher version', async () => {
-  const root = await makeSources();
-  git(root, 'init', '-q');
-  await buildAndWrite(root);
-  await mkdir(path.join(root, 'plugins/goodfirsttoken/hooks'));
-  await writeFile(path.join(root, 'plugins/goodfirsttoken/hooks/hooks.json'), '{}\n');
-  commitAll(root);
-  const problem = 'plugins/goodfirsttoken/ changed since HEAD, so its version in skill-src/plugins.json must be higher than 0.1.0.';
-
-  await writeFile(path.join(root, 'plugins/goodfirsttoken/hooks/hooks.json'), '{"hooks": {}}\n');
-  assert.deepEqual(await checkAgainstHead(root), [problem]);
-  git(root, 'checkout', '--', '.');
-
-  await writeFile(path.join(root, 'plugins/goodfirsttoken/hooks/estimate.mjs'), 'export {};\n');
-  assert.deepEqual(await checkAgainstHead(root), [problem]);
-  await rm(path.join(root, 'plugins/goodfirsttoken/hooks/estimate.mjs'));
-
-  await rm(path.join(root, 'plugins/goodfirsttoken/hooks/hooks.json'));
-  assert.deepEqual(await checkAgainstHead(root), [problem]);
-
-  await setVersion(root, 'goodfirsttoken', '0.1.1');
   await buildAndWrite(root);
   assert.deepEqual(await checkAgainstHead(root), []);
 });
@@ -456,4 +433,115 @@ test('an include on a line of its own is read with a space after it, or on the l
   await addPart(last, 'connect', 'Connect.\n');
   await buildAndWrite(last);
   assert.ok((await read(last, 'skills/goodfirsttoken-give/SKILL.md')).endsWith('# give\n\nConnect.\n'));
+});
+
+test('two contributor branches can merge in either order and release one donor patch', async () => {
+  for (const order of [['first', 'second'], ['second', 'first']]) {
+    const root = await makeRepo();
+    git(root, 'branch', '-M', 'main');
+    for (const name of order) {
+      git(root, 'switch', '-qc', name, 'main');
+      await writeFile(path.join(root, 'skill-src', name + '.md'), skillSource('goodfirsttoken', name));
+      assert.equal(run(root, 'contributor-check').status, 0);
+      commitAll(root, name);
+    }
+    git(root, 'switch', '-q', 'main');
+    for (const name of order) git(root, 'merge', '--no-edit', name);
+    const base = git(root, 'rev-parse', 'HEAD').trim();
+    assert.equal(await exists(root, 'skills/goodfirsttoken-first/SKILL.md'), false);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const result = run(root, 'release');
+      assert.equal(result.status, 0, result.stderr);
+      for (const name of order) assert.ok((await read(root, 'skills/goodfirsttoken-' + name + '/SKILL.md')).endsWith(name));
+      assert.equal(JSON.parse(await read(root, 'plugins/goodfirsttoken/plugin.json')).version, '0.1.1');
+      assert.equal(JSON.parse(await read(root, 'plugins/goodfirsttoken-admin/.claude-plugin/plugin.json')).version, '0.1.0');
+    }
+    assert.equal(run(root, 'contributor-check').status, 1);
+    assert.equal(run(root, 'verify', { SKILLS_BASE_REF: base }).status, 0);
+    commitAll(root, 'release');
+    assert.equal(run(root, 'release').status, 0);
+    assert.equal(git(root, 'status', '--porcelain'), '');
+  }
+});
+
+test('an unrelated merge leaves main untouched, then a tool-only change waits for its own plugin release', async () => {
+  const root = await makeRepo();
+  await writeFile(path.join(root, 'README.md'), 'Site docs.\n');
+  commitAll(root);
+  assert.equal(run(root, 'release').status, 0);
+  assert.equal(git(root, 'status', '--porcelain'), '');
+
+  const toolsDir = path.join(root, 'packages/core/src/tools');
+  await mkdir(toolsDir, { recursive: true });
+  await writeFile(path.join(toolsDir, 'admin.ts'), '// Changed tool response.\n');
+  commitAll(root);
+  // A site merge after the tool change must not hide it from the next run.
+  await writeFile(path.join(root, 'README.md'), 'More site docs.\n');
+  commitAll(root);
+  assert.equal(run(root, 'verify').status, 1);
+  assert.equal(run(root, 'release').status, 0);
+  assert.equal(run(root, 'verify').status, 0);
+  assert.equal(JSON.parse(await read(root, 'plugins/goodfirsttoken-admin/.claude-plugin/plugin.json')).version, '0.1.1');
+  assert.equal(JSON.parse(await read(root, 'plugins/goodfirsttoken/plugin.json')).version, '0.1.0');
+  commitAll(root);
+  assert.equal(run(root, 'release').status, 0);
+  assert.equal(git(root, 'status', '--porcelain'), '');
+});
+
+test('the release includes both consumers of a shared part, the new hook and matching installer versions', async () => {
+  const root = await makeRepo();
+  const hookFile = 'hooks/sample.mjs';
+  const assets = path.join(root, 'skill-src/assets/goodfirsttoken');
+  await mkdir(path.join(assets, 'hooks'), { recursive: true });
+  await writeFile(path.join(assets, hookFile), 'export const enabled = true;\n');
+  await addPart(root, 'connect', 'Connect, then report version {{PLUGIN_VERSION}}.\n');
+  for (const [skill, plugin] of [['give', 'goodfirsttoken'], ['admin', 'goodfirsttoken-admin']]) {
+    await writeFile(path.join(root, 'skill-src', skill + '.md'), skillSource(plugin, '{{include connect}}\n'));
+  }
+  commitAll(root);
+  const cli = path.join(path.dirname(SCRIPT), 'plugin-release.mjs');
+  const result = spawnSync(process.execPath, [cli, 'prepare', 'minor'], { cwd: root, env: cleanEnv() });
+  assert.equal(result.status, 0, result.stderr.toString());
+  for (const file of ['plugins/goodfirsttoken/plugin.json', 'plugins/goodfirsttoken/.claude-plugin/plugin.json', 'plugins/goodfirsttoken-admin/.claude-plugin/plugin.json']) {
+    assert.equal(JSON.parse(await read(root, file)).version, '0.2.0');
+  }
+  for (const file of ['skills/goodfirsttoken-give/SKILL.md', 'plugins/goodfirsttoken/skills/give/SKILL.md', 'plugins/goodfirsttoken-admin/skills/admin/SKILL.md']) {
+    assert.match(await read(root, file), /Connect, then report version 0\.2\.0\./);
+  }
+  assert.equal(await read(root, 'plugins/goodfirsttoken/' + hookFile), await read(root, 'skill-src/assets/goodfirsttoken/' + hookFile));
+  assert.equal(run(root, 'verify').status, 0);
+  await rm(path.join(root, 'plugins/goodfirsttoken', hookFile));
+  assert.equal(run(root, 'verify').status, 1);
+});
+
+test('a release preserves binary assets and executable hooks, detects a mode-only change and rejects source links', async () => {
+  const root = await makeRepo();
+  const source = path.join(root, 'skill-src/assets/goodfirsttoken');
+  await mkdir(source, { recursive: true });
+  const bytes = Buffer.from([0x89, 0x50, 0xff, 0x0d, 0x0a]);
+  await writeFile(path.join(source, 'icon.png'), bytes);
+  const hook = path.join(source, 'hook.sh');
+  await writeFile(hook, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  commitAll(root);
+  assert.equal(run(root, 'release').status, 0);
+  assert.deepEqual(await readFile(path.join(root, 'plugins/goodfirsttoken/icon.png')), bytes);
+  const installed = path.join(root, 'plugins/goodfirsttoken/hook.sh');
+  assert.ok((await stat(installed)).mode & 0o100);
+  assert.equal(run(root, 'verify').status, 0);
+  commitAll(root);
+  await chmod(hook, 0o644);
+  commitAll(root);
+  assert.equal(run(root, 'release').status, 0);
+  assert.equal((await stat(installed)).mode & 0o100, 0);
+  assert.equal(JSON.parse(await read(root, 'plugins/goodfirsttoken/plugin.json')).version, '0.1.2');
+  await symlink(hook, path.join(source, 'linked'));
+  await assert.rejects(build(root), /regular file|symbolic link/);
+});
+
+test('a release refuses a linked asset directory', async () => {
+  const root = await makeRepo();
+  const assets = path.join(root, 'skill-src/assets');
+  await mkdir(assets);
+  await symlink(path.join(root, 'skills'), path.join(assets, 'goodfirsttoken'), 'dir');
+  await assert.rejects(build(root), /directory/);
 });

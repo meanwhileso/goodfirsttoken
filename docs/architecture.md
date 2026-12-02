@@ -10,14 +10,14 @@ The repo is a pnpm workspace.
 
 | Path | What it is |
 |---|---|
-| `apps/web` | One Cloudflare Worker for the whole service. Today it serves the homepage, the projects list, each project's page, each issue's page, sign-in with GitHub, the signed-in person's review queue at `/me`, the page for maintainers at `/maintainers`, the MCP server at `/mcp` with its sign-in for agents and the views MCP Apps hosts show, the admin pages at `/admin`, the design system at `/design`, `/healthz`, the share cards, the live text streams and sockets, each page's markdown version, `/llms.txt`, `/robots.txt`, `/sitemap.xml`, and the JSON data at `/projects.json` and `/<owner>/<repo>.json`, and holds the D1 schema, the functions that read and write it, the issue room, the live feeds, the feed queue's consumer, the scheduled jobs that read GitHub, and the policy crawler with its queue's consumer. The rest of the site joins it here. |
+| `apps/web` | One Cloudflare Worker for the whole service. Today it serves the homepage, the projects list, each project's page, each issue's page, sign-in with GitHub, the signed-in person's review queue at `/me`, the page for maintainers at `/maintainers`, the page to request a repo at `/request`, the MCP server at `/mcp` with its sign-in for agents and the views MCP Apps hosts show, the admin pages at `/admin`, the design system at `/design`, `/healthz`, the share cards, the live text streams and sockets, each page's markdown version, `/llms.txt`, `/robots.txt`, `/sitemap.xml`, and the JSON data at `/projects.json` and `/<owner>/<repo>.json`, and holds the D1 schema, the functions that read and write it, the issue room, the live feeds, the feed queue's consumer, the scheduled jobs that read GitHub, and the policy crawler with its queue's consumer. The rest of the site joins it here. |
 | `packages/core` | Shared schemas and types: project settings, the claim state machine, every record the database stores, the input, output, and text of every MCP tool, feed events, refusal codes, the schema of the JSON data the site publishes, and the check that strips keys and tokens from posted text. Other packages import its TypeScript source directly, with no build step. |
 | `packages/github-fake` | A fake GitHub for tests and local development, and the sample people and repos. It records whose token made each call. Only tests and dev tooling import it. |
 | `packages/anthropic-fake` | A fake of the Anthropic Messages API and Message Batches API for tests and local development. It checks each request's shape as the API does for Claude Opus 5.5, answers from policy readings recorded for the GitHub fake's sample repos, and lets a test script any answer or failure. Only tests and dev tooling import it. |
 | `scripts/` | The static server behind `pnpm prototype`, the static host's stand-in for the end-to-end tests, the skill build behind `pnpm skills:build`, the deploy scripts, and the check for advisories a pull request adds, with their tests. |
 | `skill-src/` | The one source file per skill, the parts several skills share in `skill-src/shared/`, and each plugin's version and description. Nothing installs from here. |
 | `skills/` | The standalone skills that `npx skills add meanwhileso/goodfirsttoken` installs. Built from `skill-src/`. |
-| `plugins/` | The Claude Code plugins, `goodfirsttoken` and `goodfirsttoken-admin`. Each plugin's `skills/` and `.claude-plugin/` folders are built from `skill-src/`. Anything else in a plugin folder is written by hand. The version rule covers the whole folder. |
+| `plugins/` | The Claude Code plugins, `goodfirsttoken` and `goodfirsttoken-admin`. The release PR builds their manifests, skills, and hooks from source. |
 | `.claude-plugin/marketplace.json` | Makes the repo a Claude Code plugin marketplace that lists both plugins. Built from `skill-src/`. |
 | `.github/workflows/` | CI, and the deploy to staging and production. |
 | `brand/`, `prototype/`, `video/` | The brand docs, the clickable prototype the site is built from, and the launch video source. |
@@ -107,6 +107,13 @@ The repo is a pnpm workspace.
 - **`/me` is `src/routes/me.tsx`, with what it reads and its forms in
   `src/me/`,** described under [/me](#me). **`/maintainers` is
   `src/routes/maintainers.tsx`,** which reads nothing.
+- **`/request` is `src/routes/request.tsx`, with what it reads and its
+  forms in `src/requests/`.** `page.ts` loads the page and answers its
+  forms, `data.ts` is the server function the route loads with, and
+  `words.ts` has the small words the page and its markdown share. A GET
+  never records. The forms call `requestRepo`, as `request_repo` does, and
+  the page's read is `lookAtRequest`, which records nothing. The rules are
+  under [Requesting a repo](how-it-works.md#requesting-a-repo).
 - **The share cards live in `src/cards/`,** described under
   [Share cards](#share-cards).
 
@@ -1312,9 +1319,8 @@ that is taken and against a site that never answers.
 ## Skills and plugins
 
 `scripts/skills.mjs` builds every skill from its one source file.
-`pnpm skills:build` writes the copies. `pnpm skills:check` fails when a
-committed copy is not what the build writes, or when a plugin changed and
-its version did not go up.
+`pnpm skills:build` writes a preview in `.skill-preview/`. Contributor CI
+builds the pending sources. A release PR writes the installable copies.
 
 | Source | Becomes |
 |---|---|
@@ -1338,9 +1344,9 @@ its version did not go up.
   `{{MCP_URL}}` is filled in. A part can't include another. A missing part,
   a name that isn't a part's, or an include inside other text fails the
   build, and the error says which. Each copy holds the whole text, so an
-  agent reads one file, and a change to a part changes every plugin that
-  carries it, which the version rule then covers.
-- **The copies are committed,** because installers read them straight from
+  agent reads one file. When a shared part changes, the release PR bumps
+  each plugin that includes it.
+- **The release PR commits the copies** because installers read them from
   GitHub. `skills/`, `.claude-plugin/`, and each plugin's `skills/` and
   `.claude-plugin/` folders hold only what the build writes, and the build
   removes anything else there.
@@ -1350,26 +1356,17 @@ its version did not go up.
   starts the server, so setting the variable points an installed plugin at
   another server. Building with the variable set writes copies for that
   server, such as `http://localhost:5173/mcp` for `pnpm dev`.
-  `pnpm skills:check` always compares with a production build, so those
-  copies fail CI.
-- **Versions.** Each plugin's version is in `skill-src/plugins.json`.
-  `pnpm skills:check` compares every file under `plugins/<name>/` with the
-  same files at a base commit, read with `git show`. An added or removed
-  file counts, and files git ignores are left out. When anything differs,
-  the version must be higher than the one the base published. A lower
-  version always fails. A plugin the base doesn't have can start at any
-  version. The rule covers hand-written files in a plugin folder, like a
-  hook, as well as built ones.
-- **The base** is `origin/main`, or the ref given with `--base <ref>` or
-  `SKILLS_BASE_REF`. A base that can't be found fails the check. Because the
-  base is the branch the work merges into, one raise covers every later
-  change in the same pull request.
-- **In CI** the `test` job checks out two commits and compares with
-  `HEAD^1`. For a pull request, the checkout is GitHub's merge commit, so
-  `HEAD^1` is the base branch's tip. On a push to main, `HEAD^1` is the
-  previous main, which holds for a squash merge and for a merge commit. A
-  rebase merge of a pull request with several commits compares only its
-  last commit, so it can fail on main after passing on the pull request.
+  Release validation always builds with the production URL.
+- **Versions.** The release workflow compares a production build at the
+  published versions with the files on main. For each plugin it also checks
+  changes to its MCP tools since the commit that last published its
+  manifest. The release PR updates `skill-src/plugins.json` and rebuilds
+  every installer from those versions. The server reads the donor version
+  from that same file. See [Releasing plugins](../CONTRIBUTING.md#releasing-plugins)
+  for the maintainer steps.
+- **In CI** contributor PRs build their sources and leave the published files
+  intact. The release PR checks its outputs and version increases against
+  the base of the proposed merge.
 - **The admin plugin** lists `goodfirsttoken` as a dependency and has no MCP
   server of its own. Installing it installs the donor plugin too, so an admin
   connects to the server once.
@@ -1382,9 +1379,8 @@ together.
 
 - **`apps/web/test/mcp/skills.test.ts`** reads each skill as the plugins
   carry it, built with its shared parts in place, which `vitest.config.ts`
-  reads in Node from `plugins/*/skills/` and passes in as `TEST_SKILLS`.
-  `pnpm skills:check` fails when those differ from what `skill-src/`
-  builds. It connects the agent of the person the skill is for, a sample
+  builds in memory from `skill-src/` and passes in as `TEST_SKILLS`.
+  The test connects the agent of the person the skill is for, a sample
   donor for give, work, review, and follow, a maintainer with no admin role for
   maintain, and the sample admin for admin, and lists that
   agent's tools from the server with their schemas. The tools a skill calls
@@ -1560,8 +1556,8 @@ person's agent. No model runs, so it spends no tokens.
 
 ### The token hook
 
-`plugins/goodfirsttoken/hooks/` holds the plugin's one hook, written by
-hand, so the version rule covers it. The rules are under
+`skill-src/assets/goodfirsttoken/hooks/` holds the source for the hook
+published in `plugins/goodfirsttoken/hooks/`. The rules are under
 [Skills and plugins](how-it-works.md#skills-and-plugins).
 
 | File | What it does |
@@ -4887,7 +4883,7 @@ checksum come from different places.
 
 | Job | What it runs |
 |---|---|
-| `test` | `pnpm test`, then `pnpm skills:check` with `HEAD^1` as the base |
+| `test` | `pnpm test`, then validate contributor sources or the proposed release against the merge base |
 | `lint` | `pnpm lint`: ESLint with type-aware rules from typescript-eslint |
 | `typecheck` | `pnpm typecheck` |
 | `e2e` | `pnpm test:e2e` in Chromium, keeping the report and traces when it fails |
@@ -5537,11 +5533,11 @@ Notes the review made, with nothing to fix now:
   the skills from GitHub, with no environment to supply an address, so the
   URL is part of what we publish. No deploy reads it. Deploy config still
   never names a domain.
-- **The skill drift check runs in the `test` job,** which branch protection
-  requires, so a hand edit to a generated file blocks the merge.
-- **Plugin versions are compared with the base branch.** Nothing a pull
-  request edits can get around the rule, and one raise covers the whole
-  pull request.
+- **The `test` job checks plugin changes.** On contributor PRs it builds
+  the sources and rejects edits to published versions or installable files.
+  On the release PR it checks the generated files against the sources and
+  verifies that each affected plugin has a higher version than on the base
+  branch. Other plugins keep their published versions.
 - **A GitHub fake with state, built from GitHub's docs.** Recorded
   responses can't follow a fork into a commit into a PR, and recording them
   would need real accounts. The fake keeps state, so a flow behaves the

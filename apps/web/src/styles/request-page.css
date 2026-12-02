@@ -1,0 +1,11 @@
+/* Layout for /request. The page's other styles are account-page.css's. */
+
+.request .request-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; max-width: 34em; }
+.request .request-form .account-input { flex: 1 1 14em; width: auto; min-width: 0; }
+.request-result { display: flex; flex-direction: column; gap: 12px; margin-top: 32px; max-width: 44em; overflow-wrap: anywhere; }
+.request-result p { margin: 0; }
+.request-result__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; }
+.request-result__repo { font-weight: 600; color: var(--ink); }
+.request .request-result form { margin-top: 4px; }
+.request-agent { display: flex; flex-direction: column; gap: 10px; margin-top: 40px; max-width: 44em; }
+.request-agent p { margin: 0; }

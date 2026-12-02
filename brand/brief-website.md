@@ -18,6 +18,7 @@ Route slugs and nav labels use the same word for each concept.
 | `/<owner>/<repo>` | | none, the route is built | One project: its rules, tagged issues, live work, merged PRs |
 | `/<owner>/<repo>/issues/<n>` | | none, the route is built | One issue: a live lane per claimant, the open slot, earlier attempts |
 | `/@<user>` | | none, the route is built | One person: working now, totals, history, projects maintained |
+| `/request` | | none, the route is built | Name a repo, see where it stands, and request it or withdraw the request |
 | `/maintainers` | maintainers | none, the route is built | How to get listed or take over a listing, from your agent |
 | `/me` | (avatar when signed in) | none, the route is built | The review queue, requests for a repo, follow-ups, paused claims, connected agents |
 | `/admin` | (admins only) | none, the route is built | Maintainers' requests to be removed, crawler finds, registrations, pauses Good First Token made, and policy changes waiting for review, projects listed from a policy, blocked donors |
@@ -61,6 +62,7 @@ cover it.
 ## Primary actions
 
 - Anonymous visitor: copy the prompt, or open it in their agent.
+- Anonymous visitor: name a repo they want their agent to work on, from the homepage card or `/request`.
 - Maintainer: `/goodfirsttoken:maintain` from their agent, from `/maintainers`.
 - Signed-in donor: work through `/me`.
 

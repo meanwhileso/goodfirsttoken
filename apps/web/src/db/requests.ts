@@ -121,15 +121,6 @@ export async function addRequest(
   return { limit: 'live' };
 }
 
-/** Withdraws the request at `now`. True when it was live. */
-export async function withdrawRequest(db: D1Database, id: string, now: number): Promise<boolean> {
-  const result = await db
-    .prepare('UPDATE repo_requests SET withdrawn_at = ? WHERE id = ? AND withdrawn_at IS NULL')
-    .bind(checkTime(now), id)
-    .run();
-  return result.meta.changes === 1;
-}
-
 /**
  * Withdraws the person's own live request by its ID at `now`. True when it
  * was theirs and live. Another person's request changes nothing.

@@ -187,15 +187,14 @@ describe('your requests on /me', () => {
     expect(section).toContain('not listed yet');
   });
 
-  test('with no request, it says to ask an agent, with no link, on the page and in /me.md', async () => {
+  test('with no request, it says to ask an agent or request one at /request, on the page and in /me.md', async () => {
     const browser = await site(PRIYA);
 
     const section = requestsOf(await page(browser));
-    expect(section).toContain('No requests yet. Ask your agent to request a repo.');
-    expect(section).not.toContain('href=');
+    expect(section).toContain('No requests yet. Ask your agent to request a repo, or');
+    expect(section).toContain('href="/request"');
     const text = await markdown(browser);
-    expect(text).toContain('No requests yet. Ask your agent to request a repo.');
-    expect(text).not.toContain(`${ORIGIN}/request)`);
+    expect(text).toContain(`No requests yet. Ask your agent to request a repo, or [request one here](${ORIGIN}/request).`);
     expect(text).not.toContain('withdraw: true');
   });
 

@@ -17,3 +17,5 @@ worker-configuration.d.ts
 wrangler.deploy.json
 # Full results of the policy reader's eval, which hold real repos' text.
 .eval/
+
+.skill-preview/

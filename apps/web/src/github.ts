@@ -77,6 +77,27 @@ export class GitHubError extends Error {
   }
 }
 
+/**
+ * A call to GitHub that got no answer, as when the network failed or timed
+ * out on the way. The Workers runtime rejects such a fetch with a plain
+ * Error, like "Network connection lost.", which looks like any bug, so the
+ * client rethrows it as this, with the original as its cause.
+ */
+export class GitHubUnreachable extends Error {
+  constructor(cause: unknown) {
+    super("GitHub didn't answer.", { cause });
+    this.name = 'GitHubUnreachable';
+  }
+}
+
+async function askGitHub(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (error) {
+    throw new GitHubUnreachable(error);
+  }
+}
+
 export function gitHubUrls() {
   const vars: Partial<Pick<Env, 'GH_API_URL' | 'GH_WEB_URL'>> = env;
   return {
@@ -120,7 +141,7 @@ export interface GitHubPage<T> {
  * GitHubError, with the budget too, when GitHub refuses.
  */
 export async function gitHubRead<T>(token: string, path: string): Promise<GitHubPage<T>> {
-  const response = await fetch(`${gitHubUrls().api}${path}`, { method: 'GET', headers: headers(token, false) });
+  const response = await askGitHub(`${gitHubUrls().api}${path}`, { method: 'GET', headers: headers(token, false) });
   if (!response.ok) throw await refusal(response);
   const link = response.headers.get('link') ?? '';
   return {
@@ -138,7 +159,7 @@ export async function gitHubRest<T>(
   path: string,
   body?: unknown,
 ): Promise<T> {
-  const response = await fetch(`${gitHubUrls().api}${path}`, {
+  const response = await askGitHub(`${gitHubUrls().api}${path}`, {
     method,
     headers: headers(token, body !== undefined),
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -160,7 +181,7 @@ export interface OAuthApp {
 // when GitHub refuses.
 // https://docs.github.com/en/rest/apps/oauth-applications#delete-an-app-token
 export async function revokeGitHubToken(app: OAuthApp, token: string): Promise<void> {
-  const response = await fetch(`${gitHubUrls().api}/applications/${encodeURIComponent(app.clientId)}/token`, {
+  const response = await askGitHub(`${gitHubUrls().api}/applications/${encodeURIComponent(app.clientId)}/token`, {
     method: 'DELETE',
     headers: apiHeaders(`Basic ${btoa(`${app.clientId}:${app.clientSecret}`)}`, true),
     body: JSON.stringify({ access_token: token }),
@@ -179,7 +200,7 @@ export async function exchangeGitHubCode(
   app: OAuthApp,
   input: { code: string; redirectUri: string; codeVerifier: string },
 ): Promise<string> {
-  const response = await fetch(`${gitHubUrls().web}/login/oauth/access_token`, {
+  const response = await askGitHub(`${gitHubUrls().web}/login/oauth/access_token`, {
     method: 'POST',
     headers: {
       accept: 'application/json',
@@ -235,7 +256,7 @@ export async function gitHubQuery<T>(
   query: string,
   variables: Record<string, unknown> = {},
 ): Promise<GraphQLResult<T> & { rateLimit: RateLimit | null }> {
-  const response = await fetch(`${gitHubUrls().api}/graphql`, {
+  const response = await askGitHub(`${gitHubUrls().api}/graphql`, {
     method: 'POST',
     headers: headers(token, true),
     body: JSON.stringify({ query, variables }),

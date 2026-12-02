@@ -1,8 +1,9 @@
 // Builds every skill from its one source file in skill-src/ into the copies
 // that installers read, and checks that the committed copies match.
 //
-//   node scripts/skills.mjs build                  # pnpm skills:build
-//   node scripts/skills.mjs check [--base <ref>]   # pnpm skills:check, part of pnpm check
+//   node scripts/skills.mjs build --preview        # pnpm skills:build
+//   node scripts/plugin-release.mjs check          # pnpm skills:check
+//   node scripts/plugin-release.mjs verify         # release PR validation
 //
 // skill-src/<name>.md becomes, with each {{include <part>}} line replaced by
 // skill-src/shared/<part>.md, so text several skills share has one source,
@@ -13,11 +14,11 @@
 // The build also writes the plugin manifests, the donor plugin's portable
 // mcp.json, and the marketplace in .claude-plugin/marketplace.json.
 //
-// The check also compares each plugin folder with a base commit, origin/main
-// unless --base or SKILLS_BASE_REF names another. When anything in the folder
-// changed, the plugin's version must be higher than it was there.
+// Contributor checks build the sources and reserve published files and versions
+// for the release PR. Release verification also checks the installable copies
+// against the build and compares plugin versions with the base commit.
 import { execFile } from 'node:child_process';
-import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -52,19 +53,28 @@ const SHARED_DIR = `${SOURCE_DIR}/shared`;
 // Spaces or tabs after it are fine. The last line needs no line break.
 const INCLUDE_LINE = /^\{\{include ([^{}\n]*)\}\}[ \t]*$/;
 const PART_NAME = /^[a-z][a-z0-9-]*$/;
-const PLUGINS_FILE = `${SOURCE_DIR}/plugins.json`;
-const MARKETPLACE_FILE = '.claude-plugin/marketplace.json';
+export const PLUGINS_FILE = `${SOURCE_DIR}/plugins.json`;
+export const MARKETPLACE_FILE = '.claude-plugin/marketplace.json';
 // Folders that hold only what the build writes. Anything else in them is removed.
 const OWNED_DIRS = [
   'skills',
   '.claude-plugin',
-  ...Object.keys(PLUGINS).flatMap((name) => [`plugins/${name}/skills`, `plugins/${name}/.claude-plugin`]),
+  ...Object.keys(PLUGINS).map((name) => `plugins/${name}`),
 ];
 
 const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
 // Git can check files out with CRLF line endings on Windows, so every read
 // turns them back into LF before the build or the check compares anything.
 const unixLines = (text) => text.replace(/\r\n/g, '\n');
+
+async function fileInfo(file) {
+  try {
+    return await lstat(file);
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
+}
 
 async function readText(root, file) {
   try {
@@ -85,13 +95,13 @@ async function readJson(root, file) {
   }
 }
 
-function parseVersion(version, where) {
+export function parseVersion(version, where) {
   const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(typeof version === 'string' ? version : '');
   if (!match) throw new Error(`${where} must be a version like 1.2.3.`);
   return match.slice(1).map(Number);
 }
 
-function compareVersions(a, b) {
+export function compareVersions(a, b) {
   for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] - b[i];
   return 0;
 }
@@ -165,7 +175,7 @@ async function readSkillSources(root) {
   return sources;
 }
 
-async function readPluginSettings(root) {
+export async function readPluginSettings(root) {
   const settings = await readJson(root, PLUGINS_FILE);
   if (settings === null) throw new Error(`${PLUGINS_FILE} is missing.`);
   const expected = Object.keys(PLUGINS).sort().join(', ');
@@ -216,11 +226,18 @@ async function expandIncludes(root, source) {
 
 // Returns every file the build writes, keyed by path from the repo root.
 // Throws when a source is invalid.
-export async function build(root, { mcpUrl = PRODUCTION_MCP_URL } = {}) {
+/**
+ * @param {string} root
+ * @param {{mcpUrl?: string, versions?: Record<string, string>}} [options]
+ * @returns {Promise<{files: Map<string, string | Buffer>, executables: Set<string>, local: boolean}>}
+ */
+export async function build(root, { mcpUrl = PRODUCTION_MCP_URL, versions = {} } = {}) {
   if (!URL.canParse(mcpUrl)) throw new Error(`${MCP_URL_VARIABLE} must be a URL, like http://localhost:5173/mcp.`);
   const settings = await readPluginSettings(root);
+  for (const [name, version] of Object.entries(versions)) settings[name].version = version;
   const sources = await readSkillSources(root);
   const files = new Map();
+  const executables = new Set();
 
   for (const source of sources) {
     // {{PLUGIN_VERSION}} is the version of the plugin the skill is in, which
@@ -262,6 +279,26 @@ export async function build(root, { mcpUrl = PRODUCTION_MCP_URL } = {}) {
     files.set(`${dir}/.claude-plugin/plugin.json`, json(manifest));
   }
 
+  // Hooks ship in the same release as the manifests and skill text. Only
+  // copy regular files under the source tree.
+  const assetRoot = `${SOURCE_DIR}/assets`;
+  for (const dir of [assetRoot, ...Object.keys(PLUGINS).map((name) => `${assetRoot}/${name}`)]) {
+    const info = await fileInfo(path.join(root, dir));
+    if (info && !info.isDirectory()) throw new Error(`${dir} must be a directory.`);
+  }
+  for (const name of Object.keys(PLUGINS)) {
+    const source = `${assetRoot}/${name}`;
+    for (const file of await listFiles(root, source)) {
+      const destination = `plugins/${name}/${path.posix.relative(source, file)}`;
+      if (files.has(destination)) throw new Error(`${file} would overwrite ${destination}.`);
+      const absolute = path.join(root, file);
+      const info = await lstat(absolute);
+      if (!info.isFile()) throw new Error(`${file} must be a regular file.`);
+      files.set(destination, await readFile(absolute));
+      if (info.mode & 0o100) executables.add(destination);
+    }
+  }
+
   files.set(
     MARKETPLACE_FILE,
     json({
@@ -275,7 +312,7 @@ export async function build(root, { mcpUrl = PRODUCTION_MCP_URL } = {}) {
       })),
     }),
   );
-  return { files, local: mcpUrl !== PRODUCTION_MCP_URL };
+  return { files, executables, local: mcpUrl !== PRODUCTION_MCP_URL };
 }
 
 async function listFiles(root, dir) {
@@ -288,18 +325,18 @@ async function listFiles(root, dir) {
     .map((entry) => path.relative(root, path.join(entry.parentPath, entry.name)).split(path.sep).join('/'));
 }
 
-export async function write(root, { files }) {
+export async function write(root, { files, executables }) {
   for (const dir of OWNED_DIRS) await rm(path.join(root, dir), { recursive: true, force: true });
   for (const [file, content] of files) {
     await mkdir(path.dirname(path.join(root, file)), { recursive: true });
-    await writeFile(path.join(root, file), content);
+    await writeFile(path.join(root, file), content, { mode: executables.has(file) ? 0o755 : 0o644 });
   }
 }
 
 // Runs git in root. Repo variables from the environment, such as GIT_DIR in a
 // git hook, would point it at another repo, so they are left out.
 const execFileAsync = promisify(execFile);
-async function git(root, args) {
+export async function git(root, args) {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([key]) => !/^GIT_(DIR|WORK_TREE|INDEX_FILE|OBJECT_DIRECTORY|COMMON_DIR)$/.test(key)),
   );
@@ -369,9 +406,13 @@ export async function check(root, { base = DEFAULT_BASE } = {}) {
   }
   const problems = [];
   for (const [file, content] of output.files) {
-    const committed = await readText(root, file);
-    if (committed === null) problems.push(`${file} is missing.`);
-    else if (committed !== content) problems.push(`${file} is not what the build writes.`);
+    const absolute = path.join(root, file);
+    const info = await fileInfo(absolute);
+    if (!info) problems.push(`${file} is missing.`);
+    else if (!info.isFile() || (process.platform !== 'win32' && Boolean(info.mode & 0o100) !== output.executables.has(file)) ||
+      (Buffer.isBuffer(content) ? !content.equals(await readFile(absolute)) : content !== await readText(root, file))) {
+      problems.push(`${file} is not what the build writes.`);
+    }
   }
   for (const dir of OWNED_DIRS) {
     for (const file of await listFiles(root, dir)) {
@@ -385,10 +426,11 @@ async function main([command, ...args], root) {
   if (command === 'build') {
     const mcpUrl = process.env[MCP_URL_VARIABLE] || PRODUCTION_MCP_URL;
     const output = await build(root, { mcpUrl });
-    await write(root, output);
-    console.log(`Wrote ${output.files.size} files from ${SOURCE_DIR}/.`);
+    const destination = args.includes('--preview') ? '.skill-preview' : '.';
+    await write(path.join(root, destination), output);
+    console.log(`Built ${output.files.size} files in ${destination}/.`);
     if (output.local) {
-      console.log(`They point at ${mcpUrl}. Run pnpm skills:build without ${MCP_URL_VARIABLE} before you commit.`);
+      console.log(`This build connects to ${mcpUrl}.`);
     }
     return 0;
   }

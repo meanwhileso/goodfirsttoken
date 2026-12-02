@@ -60,7 +60,7 @@ Files:
 - Change `apps/web/src/admin/actions.ts` and the candidate component under `apps/web/src/components/` to save and display evidence with admin permission. Preserve queue comparators and cursors.
 - Pass the producer clock into due-seed selection in `apps/web/src/crawl/search.ts`.
 - Add schema tests under `packages/core/test/`, D1 tests under `apps/web/test/db/`, and permission, waiting-candidate, detail, and cursor tests under `apps/web/test/mcp/` and `apps/web/test/admin/`.
-- Change `skill-src/admin.md`, `skill-src/plugins.json`, and generated skill outputs. Update how-it-works, architecture, and ROADMAP.
+- Change the skill source in `skill-src/admin.md`. Update how-it-works, architecture, and ROADMAP.
 
 - [ ] Write a fixture and failing boundary tests before production edits. Evidence includes repo stars, public/archive state, push time, repo metadata check time, maintainer GitHub login, role source URL, identity source URL, X handle, authored post URL, publication time and precision, evidence check time, optional relationship note, and the verifier set by the server.
 
@@ -80,7 +80,7 @@ expect(qualifies({ ...evidence, metadataCheckedAt: checked - 30 * day - 1 })).to
 - [ ] Store evidence as validated JSON with the seed. Old rows have null evidence. Preserve `addedBy`, `addedAt`, `handledAt`, and `outcome` on updates and clear. For a waiting candidate with no seed, create a handled seed with outcome `proposed`. Refuse do-not-list evidence writes, retain other ordinary skips, and make no policy read.
 - [ ] Select due seeds with fresh qualifying evidence first, then current oldest-first order and repo tie breaker. Apply the limit after qualification sorting. Treat expired, insufficient, or absent evidence as ordinary. Recompute qualification on admin reads. Show evidence in seed results and candidate detail without changing chronological pagination or public project data.
 - [ ] Test non-admin and unauthenticated refusal, malformed evidence, waiting-candidate writes, no arbitrary fetches, history preservation, clear behavior, priority ordering, expiry, and unchanged cursor pages. Add an admin page rendering check for evidence links and status.
-- [ ] Teach the skill to verify a person's project role, follow an official identity link to X, inspect a recent authored public post, save date precision, and keep policy eligibility separate. Build generated artifacts with `pnpm skills:build` after raising affected plugin versions.
+- [ ] Teach the skill to verify a person's project role, follow an official identity link to X, inspect a recent authored public post, save date precision, and keep policy eligibility separate. Run `pnpm skills:check`. The release PR assigns the plugin version and writes the installable copies.
 - [ ] Run focused tests, `pnpm check`, `pnpm test`, and relevant skill harness checks. Review spec compliance, then code quality with fresh agents. Confirm findings and fix real bugs with failing tests. Commit and open a separate PR closing #113 with the review report and AI disclosure.
 
 ## Finish

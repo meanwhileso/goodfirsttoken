@@ -42,7 +42,8 @@ import {
   when,
 } from '../me/follow-words';
 import { answerMeForm } from '../me/page';
-import { askedOn, BLOCKED_REQUESTS, REQUEST_STATUS_NAMES, REQUESTS_UNREADABLE } from '../me/request-words';
+import { BLOCKED_REQUESTS, REQUEST_STATUS_NAMES, REQUESTS_UNREADABLE } from '../me/request-words';
+import { askedOn } from '../requests/words';
 import { ME_PATH } from '../me/paths';
 import accountCss from '../styles/account-page.css?url';
 import { routeHead } from '../readable/head';
@@ -339,7 +340,9 @@ function Requests({ requests }: { requests: RequestsShown | null }) {
           {requests.blocked && <p className="account__empty">{BLOCKED_REQUESTS}</p>}
           {requests.items.length === 0 ? (
             !requests.blocked && (
-              <p className="account__empty">No requests yet. Ask your agent to request a repo.</p>
+              <p className="account__empty">
+                No requests yet. Ask your agent to request a repo, or <a href="/request">request one here</a>.
+              </p>
             )
           ) : (
             <ul className="requests">
