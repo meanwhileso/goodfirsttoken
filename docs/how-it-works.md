@@ -3517,7 +3517,7 @@ tool say the same, and nothing asks GitHub.
 - A blocked donor's requests are listed, with "Your account can't make
   requests." and no Withdraw.
 - With no request, the section says "No requests yet. Ask your agent to
-  request a repo, or request one here", with a link to `/request`.
+  request a repo, or request one", with a link to `/request`.
 - `/me.md` tells an agent how to take a live request back: call
   `request_repo` with the repo and `withdraw: true`.
 - It is read on its own. When the database can't answer, the section says

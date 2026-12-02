@@ -194,7 +194,7 @@ describe('your requests on /me', () => {
     expect(section).toContain('No requests yet. Ask your agent to request a repo, or');
     expect(section).toContain('href="/request"');
     const text = await markdown(browser);
-    expect(text).toContain(`No requests yet. Ask your agent to request a repo, or [request one here](${ORIGIN}/request).`);
+    expect(text).toContain(`No requests yet. Ask your agent to request a repo, or [request one](${ORIGIN}/request).`);
     expect(text).not.toContain('withdraw: true');
   });
 

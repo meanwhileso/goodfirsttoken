@@ -27,6 +27,7 @@
   .account__split { grid-template-columns: minmax(0, 1fr); gap: 56px; }
 }
 .account__empty { color: var(--text-muted); font-size: 15px; }
+.account__empty a { text-decoration: underline; text-underline-offset: 3px; }
 .account__interests { --gap: 6px; }
 .account__edit summary { cursor: pointer; color: var(--accent); width: max-content; }
 .account__form { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }

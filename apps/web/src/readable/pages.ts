@@ -660,7 +660,7 @@ export function meMarkdown(origin: string, page: MePage): string {
               (request) =>
                 `${request.projectUrl === null ? text(request.repo) : link(request.repo, request.projectUrl)}: ${text(REQUEST_STATUS_NAMES[request.status])}, asked ${askedOn(request.requestedAt)}. ${text(REQUEST_STATUS_WORDS[request.status])}`,
             ),
-          ) ?? (requests.blocked ? null : `No requests yet. Ask your agent to request a repo, or ${link('request one here', `${origin}/request`)}.`),
+          ) ?? (requests.blocked ? null : `No requests yet. Ask your agent to request a repo, or ${link('request one', `${origin}/request`)}.`),
           requests.items.length > 0 && !requests.blocked && WITHDRAW_BY_AGENT,
         ]
           .filter((part) => part !== null && part !== false)

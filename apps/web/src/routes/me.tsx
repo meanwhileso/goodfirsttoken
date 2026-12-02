@@ -341,7 +341,7 @@ function Requests({ requests }: { requests: RequestsShown | null }) {
           {requests.items.length === 0 ? (
             !requests.blocked && (
               <p className="account__empty">
-                No requests yet. Ask your agent to request a repo, or <a href="/request">request one here</a>.
+                No requests yet. Ask your agent to request a repo, or <a href="/request">request one</a>.
               </p>
             )
           ) : (
