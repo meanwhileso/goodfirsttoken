@@ -24,8 +24,20 @@ export function describeMinutes(minutes: number): string {
   return plural(rounded === 0 ? Math.max(1, minutes) : rounded, 'minute');
 }
 
+/**
+ * The time a session has left, never more than it has: the exact minutes
+ * under 5, down to the 5 below up to 90, and down to the half hour below
+ * past 90. Under a minute, the session is ending.
+ */
+export function describeTimeLeft(minutesLeft: number): string {
+  const whole = Math.floor(minutesLeft);
+  if (whole < 1) return 'This session is ending.';
+  if (whole > 90) return `This session has ${plural(Math.floor(whole / 30) / 2, 'hour')} left.`;
+  return `This session has ${plural(whole < 5 ? whole : Math.floor(whole / 5) * 5, 'minute')} left.`;
+}
+
 export function describePastClaims(past: { minutes: number; claims: number; minutesLeft: number }): string {
-  return `Past claims took about ${describeMinutes(past.minutes)} (${plural(past.claims, 'claim')}). This session has ${describeMinutes(past.minutesLeft)} left.`;
+  return `Past claims took about ${describeMinutes(past.minutes)} (${plural(past.claims, 'claim')}). ${describeTimeLeft(past.minutesLeft)}`;
 }
 
 /** What a follow-up is, by the fields the tools give, which the tools and the review queue view both say. */

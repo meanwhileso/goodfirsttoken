@@ -2919,10 +2919,14 @@ the donor's tools use the one rule, so they agree.
   budget, it also carries `pastClaims`: the estimate in whole minutes, the
   claims it counts, the minutes left, and `line`, the sentence the text and
   the cards show as written: `Past claims took about 45 minutes (3
-  claims). This session has 30 minutes left.` Minutes round to the nearest
-  5, and past 90 minutes the line says hours, to the nearest half hour. It
-  says what past claims took and promises nothing about this claim. Without
-  an estimate, `pastClaims` is null and nothing shows. A blocked donor's claim counts among the slots taken and the
+  claims). This session has 30 minutes left.` What past claims took rounds
+  to the nearest 5 minutes, and past 90 minutes to the nearest half hour.
+  The time left never rounds up: under 5 minutes it is exact, up to 90 it
+  is the 5 below, and past 90 the half hour below. Under a minute left, the
+  line ends `This session is ending.` It says what past claims took and
+  promises nothing about this claim. Without an estimate, `pastClaims` is
+  null and nothing shows.
+  A blocked donor's claim counts among the slots taken and the
   times claimed, but isn't among the claimants, as on
   [the issue page](#the-issue-page).
 - An issue is tough once 3 of its claims ended without a merged PR,

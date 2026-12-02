@@ -1254,8 +1254,9 @@ describe('suggest_issues', () => {
     expect(pastOf(result, slow)).toMatchObject({ minutes: 100, claims: 2, line: expect.stringContaining('about 1.5 hours (2 claims)') as string });
     expect(pastOf(result, quick)).toMatchObject({ minutes: 45, claims: 2 });
     expect(pastOf(result, fresh)).toBeNull();
-    expect(textOf(result)).toContain('Past claims took about 1.5 hours (2 claims). This session has 30 minutes left.');
-    expect(textOf(result)).toContain('Past claims took about 45 minutes (2 claims). This session has 30 minutes left.');
+    // The time left rounds down, so a 30-minute session reads 25 once any of it passed.
+    expect(textOf(result)).toMatch(/Past claims took about 1\.5 hours \(2 claims\)\. This session has (25|30) minutes left\./);
+    expect(textOf(result)).toMatch(/Past claims took about 45 minutes \(2 claims\)\. This session has (25|30) minutes left\./);
   });
 
   test('the cutoff is twice the time the session has left, not twice its budget', async () => {
