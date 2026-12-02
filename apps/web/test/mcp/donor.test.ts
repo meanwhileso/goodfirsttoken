@@ -471,8 +471,32 @@ describe('claim_issue', () => {
     const claimed = await call(first.agent, 'claim_issue', { sessionId: first.sessionId, issue });
     const again = await call(first.agent, 'claim_issue', { sessionId: String(other.structuredContent?.sessionId), issue });
 
-    expect(again.structuredContent).toMatchObject({ resumed: true, slotsTaken: 1, claim: claimed.structuredContent?.claim });
-    expect(textOf(again)).toContain('already in progress, maybe in another session');
+    expect(again.structuredContent).toMatchObject({ resumed: true, inProgress: true, slotsTaken: 1, claim: claimed.structuredContent?.claim });
+    expect(textOf(again)).toContain("already in progress, maybe in another of the donor's sessions");
+    expect(textOf(again)).toContain('Ask the donor before you work it. Work it only if they say yes. If they say no, offer a different issue.');
+  });
+
+  test("the call a Pick's message asks for gives the claim back with no in-progress text, and a Pick's flag on an older session's claim still asks", async () => {
+    await project(APP);
+    const issue = await tagged(APP);
+    const first = await donor('priya');
+
+    // The card's Pick claims in the session, then its message asks for this call.
+    const picked = await call(first.agent, 'claim_issue', { sessionId: first.sessionId, issue });
+    const followUp = await call(first.agent, 'claim_issue', { sessionId: first.sessionId, issue, picked: true });
+
+    expect(followUp.structuredContent).toMatchObject({ resumed: true, inProgress: false, claim: picked.structuredContent?.claim });
+    expect(textOf(followUp)).toContain('Resumed claim');
+    expect(textOf(followUp)).not.toContain('already in progress');
+
+    // A session started after the claim can't have picked it. The wait keeps
+    // the two from sharing a millisecond.
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const later = await call(first.agent, 'start_session', { agent: 'codex', budget: { kind: 'until_limit' } });
+    const again = await call(first.agent, 'claim_issue', { sessionId: String(later.structuredContent?.sessionId), issue, picked: true });
+
+    expect(again.structuredContent).toMatchObject({ resumed: true, inProgress: true });
+    expect(textOf(again)).toContain('Ask the donor before you work it. Work it only if they say yes. If they say no, offer a different issue.');
   });
 
   test('claiming an issue the donor holds resumes that claim, and takes no second slot and nothing from the budget', async () => {
@@ -485,8 +509,9 @@ describe('claim_issue', () => {
 
     expect(again.structuredContent).toMatchObject({ resumed: true, slotsTaken: 1, claim: first.structuredContent?.claim });
     expect(textOf(again)).toContain('Resumed claim');
-    expect(textOf(again)).toContain('already in progress, maybe in another session');
+    expect(textOf(again)).toContain('Ask the donor before you work it. Work it only if they say yes. If they say no, offer a different issue.');
     expect(textOf(first)).not.toContain('already in progress');
+    expect(first.structuredContent).toMatchObject({ inProgress: false });
     expect(await getSession(env.DB, sessionId)).toMatchObject({ issuesClaimed: 1 });
   });
 

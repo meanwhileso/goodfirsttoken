@@ -10,9 +10,13 @@ text, and these steps don't come up.
   the CLA's link only then.
 - After a Pick, a message from the donor comes into the chat. It names the
   issue and the claim, and asks you to take the claim up. Call
-  `claim_issue` with `sessionId` and that `issue`. It gives back the same
-  claim, with `resumed` `true`. Then ask the donor "Any special
-  instructions for this one?", and work the claim as in Work the claim.
+  `claim_issue` with `sessionId`, that `issue`, and `picked` `true`, as
+  the message says. It gives back the same claim, with `resumed` `true`
+  and `inProgress` `false`. Then ask the donor "Any special instructions
+  for this one?", and work the claim as in Work the claim. Any other
+  answer with `inProgress` `true` is a claim that isn't this Pick's: ask
+  the donor before you work it. Work it only if they say yes. If they say
+  no, offer a different issue.
 - Open PR calls `open_pr` for one piece of work, with the description the
   donor typed in the view, word for word. At your next turn the view tells
   you each PR it opened. Open none of them again. Tell the donor each PR's

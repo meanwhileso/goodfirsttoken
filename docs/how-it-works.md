@@ -706,8 +706,12 @@ their work, open their PRs, and release them through it.
   runs.
 - Claiming an issue you already hold gives back that claim, with the commit
   it started from, and takes no second slot. The answer's text says the
-  issue is already in progress, maybe in another session of the donor's,
-  so the agent tells the donor and works it only if they pick it.
+  issue is already in progress, maybe in another of the donor's sessions,
+  and `inProgress` is true: "Ask the donor before you work it. Work it
+  only if they say yes. If they say no, offer a different issue." The
+  call a Pick in the card asks for passes `picked` true and gets the claim
+  back with `inProgress` false and no such text, when the claim was made
+  since this session started.
 - A new claim is `active`, with an ID the room makes and no token estimate.
 - Each room is named for its issue in lower case. Repo names compare
   without case, so every spelling of an issue reaches the same room. A room
@@ -2865,7 +2869,8 @@ the donor's tools use the one rule, so they agree.
 - `suggest_issues` refuses a blocked donor with `donor_blocked`, and a
   session whose budget is spent with `budget_spent`.
 - It takes every issue waiting for an agent, and leaves out the issues in
-  `exclude`, the picks waiting in the session's queue, the issues the donor
+  `exclude`, the picks waiting in the session's queue and in the donor's
+  other sessions that still have budget, the issues the donor
   holds a slot on, which `start_session` offers to resume, and the projects
   where the donor reached the open-PR cap. An issue two projects keep counts
   once, for the project a claim would go to.

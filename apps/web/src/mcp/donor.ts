@@ -1422,6 +1422,10 @@ export async function claimIssue(
     toolResult('claim_issue', {
       claim: summaryOf(claim, result.issue?.title ?? claim.issue, result.issue?.url || gitHubIssueUrl(claim.issue), origin),
       resumed: result.resumed,
+      // A Pick in the card claimed the issue in this session, then asks the
+      // agent for this call, which gives the same claim back. Only a claim
+      // made since this session started counts as that Pick's.
+      inProgress: result.resumed && !(input.picked === true && claim.claimedAt >= session.startedAt),
       slotsTaken: result.slotsTaken,
       slots: result.slots,
       body: result.issue?.body ?? '',
