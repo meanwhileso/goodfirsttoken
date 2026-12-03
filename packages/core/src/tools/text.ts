@@ -14,6 +14,34 @@ export function plural(n: number, one: string, many = `${one}s`): string {
   return `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 }
 
+/** Minutes the way a person says them: to the nearest 5, and in hours past 90. */
+export function describeMinutes(minutes: number): string {
+  if (minutes > 90) {
+    const hours = Math.round(minutes / 30) / 2;
+    return plural(hours, 'hour');
+  }
+  const rounded = Math.round(minutes / 5) * 5;
+  return plural(rounded === 0 ? Math.max(1, minutes) : rounded, 'minute');
+}
+
+/**
+ * The time a session has left, never more than it has: the exact minutes
+ * under 5, down to the 5 below up to 90, and down to the half hour below
+ * past 90, said as "at least" when rounding took some off. Under a minute,
+ * the session is ending.
+ */
+export function describeTimeLeft(minutesLeft: number): string {
+  const whole = Math.floor(minutesLeft);
+  if (whole < 1) return 'This session is ending.';
+  const shown = whole > 90 ? Math.floor(whole / 30) * 30 : whole < 5 ? whole : Math.floor(whole / 5) * 5;
+  const amount = whole > 90 ? plural(shown / 60, 'hour') : plural(shown, 'minute');
+  return `This session has ${shown < whole ? 'at least ' : ''}${amount} left.`;
+}
+
+export function describePastClaims(past: { minutes: number; claims: number; minutesLeft: number }): string {
+  return `Past claims took about ${describeMinutes(past.minutes)} (${plural(past.claims, 'claim')}). ${describeTimeLeft(past.minutesLeft)}`;
+}
+
 /** What a follow-up is, by the fields the tools give, which the tools and the review queue view both say. */
 export interface FollowUpShape {
   kind: 'review' | 'line' | 'conversation' | 'checks' | 'conflict';

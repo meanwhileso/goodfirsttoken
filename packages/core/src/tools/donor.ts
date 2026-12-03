@@ -518,6 +518,15 @@ const suggestionSchema = z.object({
   timesClaimed: count,
   /** Claimed often without a merged PR. */
   tough: z.boolean(),
+  /**
+   * What past claims on the issue took, against the time the session has
+   * left, or null when the session has no time budget or fewer than 2 past
+   * claims submitted work. Minutes are whole. `line` is the sentence to
+   * show as written, with the minutes rounded and in hours past 90.
+   */
+  pastClaims: z
+    .object({ minutes: count, claims: z.int().min(2), minutesLeft: count, line: z.string() })
+    .nullable(),
 });
 export type Suggestion = z.infer<typeof suggestionSchema>;
 
@@ -533,6 +542,7 @@ function renderSuggestion(s: Suggestion): string {
     issueRepo !== s.project && `project: ${s.project}`,
     `${s.tag} · ${who} · PRs ${s.prMode}`,
     s.tough && `tough: claimed ${plural(s.timesClaimed, 'time')} without a merged PR`,
+    s.pastClaims?.line,
     s.claUrl && `CLA: ${s.claUrl}. Ask the donor to confirm they signed it before claiming.`,
     s.url,
   );
@@ -541,7 +551,7 @@ function renderSuggestion(s: Suggestion): string {
 export const suggestIssues = defineTool({
   audience: 'donor',
   description:
-    "Suggest up to three issues that maintainers tagged for outside help, ranked against the donor's interests. Show the donor each issue's link and let them pick one or more. Claim the first pick with claim_issue, and pass the rest as its queue. For more, call it again with the issues already shown in exclude.",
+    "Suggest up to three issues that maintainers tagged for outside help, ranked against the donor's interests and, in a session with a time budget, the time left. Show the donor each issue's link and let them pick one or more. Claim the first pick with claim_issue, and pass the rest as its queue. For more, call it again with the issues already shown in exclude.",
   refusals: ['not_found', 'budget_spent', 'donor_blocked'],
   input: z.object({
     sessionId: id,

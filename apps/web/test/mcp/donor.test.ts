@@ -1217,6 +1217,144 @@ describe('suggest_issues', () => {
     expect(textOf(result)).not.toContain('arjun');
   });
 
+  /** A claim `minutes` long that submitted its work, made `ago` minutes before now. */
+  async function submittedClaim(login: Login, issue: string, minutes: number, ago = 600) {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(Date.now() - ago * MINUTE);
+      const claim = await claimAs(login, issue, APP, 'codex', 5);
+      vi.setSystemTime(Date.now() + minutes * MINUTE);
+      const submitted = await issueRoom(env.ISSUE_ROOM, issue).submit({ claimId: claim.id, githubId: people[login].githubId });
+      if (!submitted.ok) throw new Error(submitted.refusal.message);
+      return claim;
+    } finally {
+      vi.useRealTimers();
+    }
+  }
+
+  const pastOf = (result: Result, issue: string) =>
+    ((result.structuredContent?.suggestions ?? []) as { issue: string; pastClaims: unknown }[]).find((s) => s.issue === issue)?.pastClaims;
+
+  test("in a session with a time budget, an issue past claims took over twice the time left to submit is drawn after the ones that fit, with the why", async () => {
+    await project(APP, { tags: ['help wanted'], claimsPerIssue: 5 });
+    const slow = await tagged(APP, ['help wanted'], { title: 'The long one' });
+    const quick = await tagged(APP, ['help wanted'], { title: 'The quick one' });
+    const fresh = await tagged(APP, ['help wanted'], { title: 'Nobody has tried it' });
+    await submittedClaim('sam', slow, 120);
+    await submittedClaim('ines', slow, 80);
+    await submittedClaim('sam', quick, 40);
+    await submittedClaim('ines', quick, 50);
+    const { agent, sessionId } = await donor('priya', { kind: 'time', minutes: 30 });
+    await call(agent, 'set_interests', { kinds: ['long'] });
+
+    const result = await call(agent, 'suggest_issues', { sessionId });
+
+    expect(suggested(result).at(-1)).toBe(slow);
+    expect(new Set(suggested(result))).toEqual(new Set([slow, quick, fresh]));
+    expect(pastOf(result, slow)).toMatchObject({ minutes: 100, claims: 2, line: expect.stringContaining('about 1.5 hours (2 claims)') as string });
+    expect(pastOf(result, quick)).toMatchObject({ minutes: 45, claims: 2 });
+    expect(pastOf(result, fresh)).toBeNull();
+    // The time left rounds down, so a 30-minute session reads 25 once any of it passed.
+    expect(textOf(result)).toMatch(/Past claims took about 1\.5 hours \(2 claims\)\. This session has (at least 25|30) minutes left\./);
+    expect(textOf(result)).toMatch(/Past claims took about 45 minutes \(2 claims\)\. This session has (at least 25|30) minutes left\./);
+  });
+
+  test('the cutoff is twice the time the session has left, not twice its budget', async () => {
+    await project(APP, { tags: ['help wanted'], claimsPerIssue: 5 });
+    const long = await tagged(APP, ['help wanted'], { title: 'Fifty minutes' });
+    const other = await tagged(APP, ['help wanted'], { title: 'Another' });
+    await submittedClaim('sam', long, 50);
+    await submittedClaim('ines', long, 50);
+    const { agent } = await donor('priya');
+    const fresh = await createSession(
+      env.DB,
+      { githubId: people.priya.githubId, agent: 'claude-code', budget: { kind: 'time', minutes: 30 } },
+      Date.now(),
+    );
+    const late = await createSession(
+      env.DB,
+      { githubId: people.priya.githubId, agent: 'claude-code', budget: { kind: 'time', minutes: 30 } },
+      Date.now() - 10 * MINUTE,
+    );
+
+    // 50 minutes is under twice 30, so the issue fits, and over twice 20.
+    const fits = new Set<string>();
+    const lateOnes = new Set<string>();
+    for (let i = 0; i < 30; i++) {
+      fits.add(suggested(await call(agent, 'suggest_issues', { sessionId: fresh.id }))[0] ?? '');
+      lateOnes.add(suggested(await call(agent, 'suggest_issues', { sessionId: late.id }))[0] ?? '');
+    }
+    expect(fits).toEqual(new Set([long, other]));
+    expect(lateOnes).toEqual(new Set([other]));
+  });
+
+  test('an issue with one claim that submitted work has no estimate, and released claims are ignored', async () => {
+    await project(APP, { tags: ['help wanted'], claimsPerIssue: 5 });
+    const one = await tagged(APP);
+    const released = await tagged(APP);
+    await submittedClaim('sam', one, 500);
+    await submittedClaim('sam', released, 500);
+    for (const login of ['ines', 'lena'] as const) await releaseAs(login, released, (await claimAs(login, released, APP, 'codex', 5)).id);
+    const { agent, sessionId } = await donor('priya', { kind: 'time', minutes: 30 });
+
+    const result = await call(agent, 'suggest_issues', { sessionId });
+
+    expect(pastOf(result, one)).toBeNull();
+    expect(pastOf(result, released)).toBeNull();
+    expect(textOf(result)).not.toContain('Past claims took');
+  });
+
+  test('a claim that submitted work and was then released, or that expired waiting for a PR, is ignored too', async () => {
+    await project(APP, { tags: ['help wanted'], claimsPerIssue: 5 });
+    const issue = await tagged(APP);
+    const gone = await submittedClaim('sam', issue, 30);
+    await releaseAs('sam', issue, gone.id);
+    // Submitted 10 days ago, and no PR since, so the claim has expired.
+    await submittedClaim('ines', issue, 30, 10 * 24 * 60);
+    const { agent, sessionId } = await donor('priya', { kind: 'time', minutes: 30 });
+    expect(pastOf(await call(agent, 'suggest_issues', { sessionId }), issue)).toBeNull();
+
+    await submittedClaim('lena', issue, 30);
+    expect(pastOf(await call(agent, 'suggest_issues', { sessionId }), issue)).toBeNull();
+    await submittedClaim('kenji', issue, 50);
+
+    expect(pastOf(await call(agent, 'suggest_issues', { sessionId }), issue)).toMatchObject({ minutes: 40, claims: 2 });
+  });
+
+  test('a session of issues, or one that runs until the limit, shows no estimate and ranks as before', async () => {
+    await project(APP, { tags: ['help wanted'], claimsPerIssue: 5 });
+    const slow = await tagged(APP);
+    await submittedClaim('sam', slow, 500);
+    await submittedClaim('ines', slow, 500);
+    for (const budget of [{ kind: 'issues', count: 3 }, { kind: 'until_limit' }]) {
+      const { agent, sessionId } = await donor('priya', budget);
+
+      const result = await call(agent, 'suggest_issues', { sessionId });
+
+      expect(suggested(result)).toEqual([slow]);
+      expect(pastOf(result, slow)).toBeNull();
+      expect(textOf(result)).not.toContain('Past claims took');
+    }
+  });
+
+  test('only a session with a time budget draws a slow issue after the others', async () => {
+    await project(APP, { tags: ['help wanted'], claimsPerIssue: 5 });
+    const slow = await tagged(APP, ['help wanted'], { title: 'The long one' });
+    await tagged(APP, ['help wanted'], { title: 'Another' });
+    await submittedClaim('sam', slow, 500);
+    await submittedClaim('ines', slow, 500);
+    const timed = await donor('priya', { kind: 'time', minutes: 30 });
+    const open = await donor('priya', { kind: 'until_limit' });
+    const leaders = { timed: new Set<string>(), open: new Set<string>() };
+    for (let i = 0; i < 30; i++) {
+      leaders.timed.add(suggested(await call(timed.agent, 'suggest_issues', { sessionId: timed.sessionId }))[0] ?? '');
+      leaders.open.add(suggested(await call(open.agent, 'suggest_issues', { sessionId: open.sessionId }))[0] ?? '');
+    }
+
+    expect(leaders.timed.has(slow)).toBe(false);
+    expect(leaders.open.has(slow)).toBe(true);
+  });
+
   test("suggestions are ranked against the donor's interests: a project they named, then their language, then a kind of work they like", async () => {
     for (const repo of [APP, TOOLS, BUNDLER, HARBOR]) await project(repo);
     await setProjectLanguage(env.DB, APP, 'TypeScript');

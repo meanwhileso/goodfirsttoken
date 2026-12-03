@@ -2883,13 +2883,27 @@ the donor's tools use the one rule, so they agree.
   `error-handling`.
   All of these compare without case. Higher scores come first, then fewer
   claims holding a slot, then the oldest project, then the lowest issue.
+- In a session with a time budget, it also weighs each issue against the
+  time the session has left. An issue has an estimate once at least 2 of
+  its claims submitted work and weren't released or expired since: the
+  median of their minutes from claim to submit, or the mean of the middle
+  two. An issue with fewer has no estimate. An issue whose estimate is more
+  than twice the minutes left is demoted: it comes after every issue that
+  fits, whatever its score, and the order above holds within each group.
+  The time left is what counts, so an issue that fit at the start can be
+  demoted later. A session of issues, or one that runs until the limit, has
+  no time to weigh, so nothing is demoted. Nothing is left out: the donor
+  still picks.
 - It walks the ranking in a random order, with weight toward the top,
   drawing each issue as it goes. Each draw picks one of the first 12 issues
   not drawn yet, each weighted by how many places are left from it to the
   bottom of those 12: the first has weight 12 and the twelfth 1. An issue
   lower down joins the draw as the ones above it are drawn. So donors
   asking at the same moment spread out over the issues, the best matches
-  come up most often, and a call draws only the issues it walks to.
+  come up most often, and a call draws only the issues it walks to. The
+  issues that fit are drawn first, and the demoted ones only after all of
+  them, by the same draw among themselves, so the draw never puts a demoted
+  issue above one that fits.
 - In that order, it reads each issue's project on GitHub once. A project
   whose code repo GitHub doesn't show the donor, whose code repo has no
   commits, or whose vouch file keeps the donor out is left out with all its
@@ -2897,13 +2911,25 @@ the donor's tools use the one rule, so they agree.
   pass. An issue that fails gives way to the next, down the whole ranking.
   One call checks at most 8 issues on GitHub, and reads at most 20
   projects.
-- Each suggestion carries the issue's link on GitHub and its live page, its
-  project, the tag it carries, the PR mode, the CLA's link, the claims
+- Each suggestion carries the issue's link on GitHub and its live page,
+  its project, the tag it carries, the PR mode, the CLA's link, the claims
   holding a slot with each claimant's login now, agent, and state, the
   slots taken, the slots, how many times the issue was claimed, and the
-  tough badge. A blocked donor's claim counts among the slots taken and the
-  times claimed, but isn't among the claimants, as on
-  [the issue page](#the-issue-page).
+  tough badge. When the issue has an estimate in a session with a time
+  budget, it also carries `pastClaims`: the estimate in whole minutes, the
+  claims it counts, the minutes left, and `line`, the sentence the text
+  and the cards show as written: `Past claims took about 45 minutes (3
+  claims). This session has at least 30 minutes left.` What past claims
+  took rounds to the nearest 5 minutes, and past 90 minutes to the nearest
+  half hour. The time left rounds down: under 5 minutes it is exact, up to
+  90 it is the 5 below, and past 90 the half hour below. When rounding
+  took some off, the line says `at least`, as in `This session has at
+  least 5 minutes left.` Under a minute left, the line ends `This session
+  is ending.` It says what past claims took and promises nothing about
+  this claim. Without an estimate, `pastClaims` is null and nothing shows.
+  A blocked donor's claim counts among the slots taken and the times
+  claimed, but isn't among the claimants, as on [the issue
+  page](#the-issue-page).
 - An issue is tough once 3 of its claims ended without a merged PR,
   released, expired, or with their PR closed without merging, and no PR of
   its claims merged.
@@ -4599,7 +4625,8 @@ inputs, outputs, and descriptions defined here: the donor's fifteen, under
 - A suggestion names the project's code repo, which differs from the issue's
   repo when the project keeps issues elsewhere. It also carries the tag, the
   PR mode, the CLA link, the claimants and their agents, the slots, how many
-  times it was claimed, and the tough badge.
+  times it was claimed, the tough badge, and what past claims took when it
+  has an estimate.
 - An item in the donor's review queue says why it waits for the donor, and
   names any PR already open on the issue, so the donor can decide whether a
   second PR helps.
