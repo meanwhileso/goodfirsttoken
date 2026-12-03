@@ -45,15 +45,17 @@ Find a named project's step 2 says.
    left out. Tell the donor the project, `openPrs` against `cap`, and the
    links in `prs`, the PRs to land first. Its issues take their claim again
    once one of them merges or closes.
-   When a suggestion has `pastClaims`, show its `line` as written, and never
-   say the issue will take that long.
 2. For suggestions, show the donor each issue as the answer lists it: the
    issue and its title, its project, the tag, who holds it and with which
    agent, the slots taken, the PR mode, the tough badge, and its link. `prMode`
    `reviewed` means the donor reads the diff and opens the PR. `automatic`
    means you open the PR as soon as the work is submitted. Tough means 3
    or more claims on it ended without a merged PR. Take a crack at
-   it anyway if the donor wants.
+   it anyway if the donor wants. When a suggestion has `pastClaims`, show
+   its `line` as written. Don't say the issue will take that long. Issues
+   whose past claims took more than twice the time left are listed after
+   the ones that fit. They are still offered. Don't tell the donor an issue
+   was ruled out or that it will miss the time left.
 3. Let the donor pick one or more, by number. For more issues in a named
    project, keep looking on its project page. Otherwise, call
    `suggest_issues` again with every issue shown so far in `exclude`.

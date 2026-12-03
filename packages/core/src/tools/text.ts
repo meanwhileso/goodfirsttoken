@@ -27,13 +27,15 @@ export function describeMinutes(minutes: number): string {
 /**
  * The time a session has left, never more than it has: the exact minutes
  * under 5, down to the 5 below up to 90, and down to the half hour below
- * past 90. Under a minute, the session is ending.
+ * past 90, said as "at least" when rounding took some off. Under a minute,
+ * the session is ending.
  */
 export function describeTimeLeft(minutesLeft: number): string {
   const whole = Math.floor(minutesLeft);
   if (whole < 1) return 'This session is ending.';
-  if (whole > 90) return `This session has ${plural(Math.floor(whole / 30) / 2, 'hour')} left.`;
-  return `This session has ${plural(whole < 5 ? whole : Math.floor(whole / 5) * 5, 'minute')} left.`;
+  const shown = whole > 90 ? Math.floor(whole / 30) * 30 : whole < 5 ? whole : Math.floor(whole / 5) * 5;
+  const amount = whole > 90 ? plural(shown / 60, 'hour') : plural(shown, 'minute');
+  return `This session has ${shown < whole ? 'at least ' : ''}${amount} left.`;
 }
 
 export function describePastClaims(past: { minutes: number; claims: number; minutesLeft: number }): string {

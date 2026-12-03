@@ -231,7 +231,7 @@ export const samples: Samples = {
             minutes: 47,
             claims: 3,
             minutesLeft: 31,
-            line: 'Past claims took about 45 minutes (3 claims). This session has 30 minutes left.',
+            line: 'Past claims took about 45 minutes (3 claims). This session has at least 30 minutes left.',
           },
         },
         {
@@ -257,7 +257,7 @@ export const samples: Samples = {
       url,
       '1 of 3 slots taken: @kenji (codex)',
       'tough: claimed 6 times',
-      'Past claims took about 45 minutes (3 claims). This session has 30 minutes left.',
+      'Past claims took about 45 minutes (3 claims). This session has at least 30 minutes left.',
       'project: sample-owner/sample-app',
       'nobody on it',
       'CLA: https://sample-owner.test/cla',

@@ -2911,24 +2911,25 @@ the donor's tools use the one rule, so they agree.
   pass. An issue that fails gives way to the next, down the whole ranking.
   One call checks at most 8 issues on GitHub, and reads at most 20
   projects.
-- Each suggestion carries the issue's link on GitHub and its live page, its
-  project, the tag it carries, the PR mode, the CLA's link, the claims
+- Each suggestion carries the issue's link on GitHub and its live page,
+  its project, the tag it carries, the PR mode, the CLA's link, the claims
   holding a slot with each claimant's login now, agent, and state, the
   slots taken, the slots, how many times the issue was claimed, and the
   tough badge. When the issue has an estimate in a session with a time
   budget, it also carries `pastClaims`: the estimate in whole minutes, the
-  claims it counts, the minutes left, and `line`, the sentence the text and
-  the cards show as written: `Past claims took about 45 minutes (3
-  claims). This session has 30 minutes left.` What past claims took rounds
-  to the nearest 5 minutes, and past 90 minutes to the nearest half hour.
-  The time left never rounds up: under 5 minutes it is exact, up to 90 it
-  is the 5 below, and past 90 the half hour below. Under a minute left, the
-  line ends `This session is ending.` It says what past claims took and
-  promises nothing about this claim. Without an estimate, `pastClaims` is
-  null and nothing shows.
-  A blocked donor's claim counts among the slots taken and the
-  times claimed, but isn't among the claimants, as on
-  [the issue page](#the-issue-page).
+  claims it counts, the minutes left, and `line`, the sentence the text
+  and the cards show as written: `Past claims took about 45 minutes (3
+  claims). This session has at least 30 minutes left.` What past claims
+  took rounds to the nearest 5 minutes, and past 90 minutes to the nearest
+  half hour. The time left rounds down: under 5 minutes it is exact, up to
+  90 it is the 5 below, and past 90 the half hour below. When rounding
+  took some off, the line says `at least`, as in `This session has at
+  least 5 minutes left.` Under a minute left, the line ends `This session
+  is ending.` It says what past claims took and promises nothing about
+  this claim. Without an estimate, `pastClaims` is null and nothing shows.
+  A blocked donor's claim counts among the slots taken and the times
+  claimed, but isn't among the claimants, as on [the issue
+  page](#the-issue-page).
 - An issue is tough once 3 of its claims ended without a merged PR,
   released, expired, or with their PR closed without merging, and no PR of
   its claims merged.

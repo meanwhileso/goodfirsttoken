@@ -661,11 +661,11 @@ The rules are in [how-it-works.md](how-it-works.md#the-donors-tools).
 - **What a call costs.** `suggest_issues` makes six D1 reads: the
   session, the donor with their interests, their block, their claims,
   their open PRs by project, and one list of every waiting issue, plus, in
-  a session with a time budget, one list of the claims on those issues. Then one GitHub
-  GraphQL query for each project it reads, up to 20, and for each issue it
-  checks, one REST read, one D1 read for its labels, one GraphQL query, and
-  one timeline page or more, for 0 to 8 issues. Then one D1 read for the
-  claims on the issues suggested, one for the blocks among their claimants,
+  a session with a time budget, one list of the claims on those issues.
+  Then one GitHub GraphQL query for each project it reads, up to 20, and
+  for each issue it checks, one REST read, one D1 read for its labels, one
+  GraphQL query, and one timeline page or more, for 0 to 8 issues. Then
+  one D1 read for the claims on the issues suggested, one for the blocks among their claimants,
   and one for each claimant. `claim_issue` makes the reads `findIssue`
   makes, a room `snapshot`, a few D1 reads for the session, the donor, the
   budget, the open PRs, the issue's labels, and the CLA, one GraphQL query
