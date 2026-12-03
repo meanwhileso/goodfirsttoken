@@ -4827,8 +4827,11 @@ Apps shows each tool's text, as a terminal harness does.
   the live pages on. The review queue reaches none. A view asks the host for
   no border, since it draws its own card.
 - A view draws the answer from its structured content, the data the tool's
-  text is written from, so the two say the same thing. An answer with no
-  data shows its text, and a refusal shows its own text.
+  text is written from. An answer with no data shows its text, and a
+  refusal shows its own text. When the review queue has data, it doesn't
+  show my_work's text, which names run IDs and which some hosts fill with
+  the data as JSON. When it can't draw the data, it says "The review queue
+  couldn't be shown. Tell your agent to show it again." as a refusal.
 - A view draws the first input and answer its host sends, those of the call
   it shows. A host may send the input and answer of the view's own tool
   calls after them, and the view keeps what it drew. A button shows its own
@@ -4919,8 +4922,13 @@ Apps shows each tool's text, as a terminal harness does.
   comments on lines left out, and a link to read the rest on GitHub. These
   notices show even when no follow-ups or other work wait.
 - The follow-ups come before that work, and the claims in progress after
-  it, as `my_work` lists them. With nothing at all, the view shows the
-  tool's text.
+  it, as `my_work` lists them. The donor's open PRs come last, each with
+  its issue and a link to the PR.
+- The view draws the queue from the answer's structured content alone. The
+  answer's text is written for the agent, with its run ID, and some hosts
+  fill it with the structured content as JSON. With nothing at all, the
+  view says "Nothing waiting." When it can't draw the data, it says "The
+  review queue couldn't be shown. Tell your agent to show it again."
 
 ## Feed events
 

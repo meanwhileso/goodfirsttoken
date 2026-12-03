@@ -7,14 +7,15 @@ import { expires, isObject, issueHead, link, listOf, notice } from './parts';
 // The review queue view: my_work's answer. Each piece of work waiting to
 // open as a PR has its diff, its notes, and an Open PR button, which calls
 // open_pr through the host with the donor's own connection. The server's
-// checks decide, and a refusal shows its own text. The follow-ups and the
-// claims in progress are listed after it. A field the view doesn't know is
-// left out, so the answer can grow without breaking it.
+// checks decide, and a refusal shows its own text. The follow-ups, the
+// claims in progress, and the open PRs are listed after it. A field the view
+// doesn't know is left out, so the answer can grow without breaking it.
 
 type MyWork = ToolOutput<'my_work'>;
 type ReadyItem = MyWork['readyToOpen'][number];
 type WorkingClaim = MyWork['working'][number];
 type ReadInPart = MyWork['readInPart'][number];
+type OpenPr = MyWork['openPrs'][number];
 type PrToOpen = NonNullable<ReadyItem['toOpen']>;
 
 function text(value: unknown): string | null {
@@ -177,6 +178,13 @@ function readInPartItem(host: Host, item: ReadInPart): HTMLElement {
   );
 }
 
+/** An open PR, as a link to it on GitHub. */
+function openPrItem(host: Host, item: OpenPr): HTMLElement {
+  const pr: Record<string, unknown> = isObject(item.pr) ? item.pr : {};
+  const ref = text(pr.repo) && typeof pr.number === 'number' ? `${String(pr.repo)}#${String(pr.number)}` : 'the PR';
+  return h('article', { class: 'view-item' }, h('p', { class: 'view-meta' }, text(item.issue) && `${item.issue} · `, link(host, pr.url, `PR ${ref}`)));
+}
+
 function workingItem(host: Host, claim: WorkingClaim): HTMLElement {
   return h(
     'article',
@@ -188,15 +196,20 @@ function workingItem(host: Host, claim: WorkingClaim): HTMLElement {
   );
 }
 
-/** my_work's answer as the review queue, or its own text when nothing waits. */
-export function renderReview(host: Host, data: Record<string, unknown>, answerText: string): HTMLElement[] {
+/**
+ * my_work's answer as the review queue. It is drawn from the answer's data
+ * alone: the answer's text is written for the agent, with run IDs in it, and
+ * some hosts send the data there as JSON.
+ */
+export function renderReview(host: Host, data: Record<string, unknown>): HTMLElement[] {
   const ready = listOf<ReadyItem>(data.readyToOpen);
   const followUps = listOf<Record<string, unknown>>(data.followUps);
   const working = listOf<WorkingClaim>(data.working);
   const readInPart = listOf<ReadInPart>(data.readInPart);
+  const openPrs = listOf<OpenPr>(data.openPrs);
   const more = typeof data.moreFollowUps === 'number' ? data.moreFollowUps : 0;
-  if (ready.length + followUps.length + working.length + readInPart.length === 0 && more === 0) {
-    return [h('p', { class: 'view-quiet view-item' }, answerText || 'Nothing waiting.')];
+  if (ready.length + followUps.length + working.length + readInPart.length + openPrs.length === 0 && more === 0) {
+    return [h('p', { class: 'view-quiet view-item' }, 'Nothing waiting.')];
   }
   const told: string[] = [];
   return [
@@ -204,9 +217,10 @@ export function renderReview(host: Host, data: Record<string, unknown>, answerTe
     more > 0 ? h('p', { class: 'view-quiet view-item' }, `${plural(more, 'more follow-up')} wait. They list here as the ones above settle or wait for a reviewer.`) : null,
     section(`PRs read in part (${String(readInPart.length)})`, readInPart.map((item) => readInPartItem(host, item))),
     ready.length === 0
-      ? h('p', { class: 'view-quiet view-item' }, 'No work waits to open as a PR.')
+      ? openPrs.length === 0 ? h('p', { class: 'view-quiet view-item' }, 'No work waits to open as a PR.') : null
       : section(`Ready to open as a PR (${String(ready.length)})`, ready.map((item) => readyItem(host, item, told))),
     section(`In progress (${String(working.length)})`, working.map((claim) => workingItem(host, claim))),
+    section(`Open PRs (${String(openPrs.length)})`, openPrs.map((item) => openPrItem(host, item))),
   ].filter((part): part is HTMLElement => part !== null);
 }
 

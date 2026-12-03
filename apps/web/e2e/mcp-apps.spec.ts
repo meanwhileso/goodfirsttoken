@@ -365,7 +365,7 @@ test("for a project that wants a person-written description, the box starts empt
   expect(calls).toEqual([{ claimId: 'c_e2eclaim3' }, { claimId: 'c_e2eclaim3', description: 'Handles empty input in the parser.' }]);
 });
 
-test("with nothing to show, a view shows the tool's own text, and a refused call shows the refusal", async ({ page }) => {
+test("with nothing to show, the issue cards show the tool's own text, the review queue says nothing waits and not the agent's text, and a refused call shows the refusal", async ({ page }) => {
   const none = 'No eligible issues right now.';
   let view = await openView(page, views['issue-cards'], {
     input: { sessionId: 's_e2e1' },
@@ -374,12 +374,15 @@ test("with nothing to show, a view shows the tool's own text, and a refused call
   await expect(view.frame.locator('.view')).toContainText(none);
   await expect(view.frame.getByRole('button')).toHaveCount(0);
 
-  const nothing = 'Nothing waiting: no follow-ups, no work to open, and no claims in progress.';
   view = await openView(await page.context().newPage(), views['review-queue'], {
     input: {},
-    result: { content: text(nothing), structuredContent: { followUps: [], readyToOpen: [], working: [] } },
+    result: {
+      content: text('Signed in as @priya.\nYour run ID is run-e2e-2.\nNothing waiting.'),
+      structuredContent: { followUps: [], readyToOpen: [], working: [] },
+    },
   });
-  await expect(view.frame.locator('.view')).toContainText(nothing);
+  await expect(view.frame.getByText('Nothing waiting.', { exact: true })).toBeVisible();
+  await expect(view.frame.getByText(/run-e2e/)).toHaveCount(0);
   await expect(view.frame.getByRole('button')).toHaveCount(0);
 
   const spent = 'Refused (budget_spent): Session s_e2e1 has spent its budget: 3 of 3 issues claimed.';
@@ -704,4 +707,49 @@ test('a PR read in part shows its counts and link even when no follow-ups wait',
   await expect(view.frame.getByRole('button', { name: 'Read the rest on GitHub' })).toBeVisible();
   await expect(view.frame.locator('.view')).not.toContainText('more follow-ups');
   await expect(view.frame.locator('.view')).not.toContainText('left out');
+});
+
+test("the review queue draws open PRs from the answer's data and never shows the answer's text, which some hosts fill with the data as JSON", async ({ page }) => {
+  const data = {
+    login: 'priya',
+    runId: 'run-e2e-1',
+    followUps: [],
+    moreFollowUps: 0,
+    readInPart: [],
+    readyToOpen: [],
+    working: [],
+    openPrs: [
+      {
+        claimId: 'c_e2eclaim7',
+        issue: ISSUE,
+        pr: { repo: 'sample-owner/sample-app', number: 42, url: 'https://github.example/sample-owner/sample-app/pull/42' },
+        reviews: 0,
+        conversation: 0,
+        failedChecksHead: null,
+        conflictHead: null,
+        followMode: 'go_ahead',
+      },
+    ],
+  };
+  const view = await openView(page, views['review-queue'], { input: {}, result: { content: text(JSON.stringify(data)), structuredContent: data } });
+
+  await expect(view.frame.getByRole('heading', { name: 'Open PRs (1)' })).toBeVisible();
+  await expect(view.frame.getByText('No work waits to open as a PR.')).toHaveCount(0);
+  await view.frame.getByRole('button', { name: 'PR sample-owner/sample-app#42' }).click();
+  await expect.poll(async () => sent(await view.messages(), 'ui/open-link').map((m) => m.params)).toEqual([{ url: data.openPrs[0]?.pr.url }]);
+  await expect(view.frame.getByText(/run-e2e|runId/)).toHaveCount(0);
+  expect(view.violations).toEqual([]);
+});
+
+test("the review queue that can't draw its data says so in one line, not with the answer's text", async ({ page }) => {
+  const data = {
+    runId: 'run-e2e-3',
+    followUps: [], moreFollowUps: 0, readyToOpen: [], working: [], openPrs: [],
+    readInPart: [{ ...partialReview, pr: undefined }],
+  };
+  const view = await openView(page, views['review-queue'], { input: {}, result: { content: text(JSON.stringify(data)), structuredContent: data } });
+
+  await expect(view.frame.getByRole('alert')).toHaveText("The review queue couldn't be shown. Tell your agent to show it again.");
+  await expect(view.frame.getByText(/run-e2e|runId/)).toHaveCount(0);
+  expect(view.violations).toEqual([]);
 });

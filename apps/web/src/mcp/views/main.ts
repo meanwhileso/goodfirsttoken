@@ -12,9 +12,9 @@ import { renderReview, reviewTitle } from './review';
 // The script of every view MCP Apps hosts show. The page names its view in
 // <body data-view>, as src/mcp/apps.ts serves it. The view waits for the
 // answer of the tool call it shows, then draws it from the answer's
-// structured content, the data the tool's text is written from, so the two
-// agree. An answer with no data, or a refusal, shows its own text. The view
-// draws the first input and answer the host sends. A host may send the
+// structured content, the data the tool's text is written from. An answer
+// with no data, or a refusal, shows its own text. The view draws the
+// first input and answer the host sends. A host may send the
 // input and answer of the view's own tool calls after them, like the Pick
 // on a card, and the view shows those where the button was.
 
@@ -55,10 +55,13 @@ function draw(answer: ToolAnswer): void {
   try {
     if (view === 'issue-cards') show(cardsTitle(data), ...renderCards(host, data, answer.text, sessionId));
     else if (view === 'live-feed') show(TITLES[view], renderClaim(host, data as Claimed));
-    else show(reviewTitle(data), ...renderReview(host, data, answer.text));
+    else show(reviewTitle(data), ...renderReview(host, data));
   } catch {
-    // Data the view can't draw still reads as the tool's text.
-    show(TITLES[view], answerText(answer.text));
+    // Data the view can't draw still reads as the tool's text, except in the
+    // review queue: my_work's text names run IDs, and some hosts fill it with
+    // the data as JSON.
+    if (view === 'review-queue') show(TITLES[view], h('div', { class: 'view-item' }, notice("The review queue couldn't be shown. Tell your agent to show it again.", 'refused')));
+    else show(TITLES[view], answerText(answer.text));
   }
 }
 
