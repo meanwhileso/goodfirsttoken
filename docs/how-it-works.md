@@ -4881,11 +4881,11 @@ Apps shows each tool's text, as a terminal harness does.
 - A claim turns the card into the claim, with its issue's live lines under
   it, as the live feed shows them, and every other card's Pick is off. The
   view then puts a message from the donor in the conversation, which tells
-  the agent the issue and the claim, to call `claim_issue` with them, which
-  gives back that claim, resumed, and to ask the donor "Any special
-  instructions for this one?" before it works the issue, as after a pick in
-  the terminal. When the host won't take the message, the card says to
-  tell the agent.
+  the agent the issue and the claim, to call `claim_issue` with them and
+  `picked` true, which gives back that claim, resumed, with `inProgress`
+  false, and to ask the donor "Any special instructions for this one?"
+  before it works the issue, as after a pick in the terminal. When the
+  host won't take the message, the card says to tell the agent.
 
 **The live feed**
 
@@ -6097,9 +6097,10 @@ finish the work. follow carries the same rules too.
   donor for it and passes it word for word. It never drafts it.
 - In a host that shows views, a Pick in the issue cards claims the issue
   and sends a message from the donor. The agent then calls `claim_issue`
-  with that issue, which gives back the claim, asks for special
-  instructions, and works it. The review queue's Open PR tells the agent
-  of each PR it opened, and the agent opens none of them again.
+  with that issue and `picked` true, which gives back the claim with
+  `inProgress` false, asks for special instructions, and works it. The
+  review queue's Open PR tells the agent of each PR
+  it opened, and the agent opens none of them again.
 - Each refusal a donor's tool can give has an entry with what to do.
 
 **give** spends a session's budget. When the donor names a project, it

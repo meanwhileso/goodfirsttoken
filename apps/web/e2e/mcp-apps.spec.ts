@@ -158,7 +158,7 @@ test("Pick claims the issue through the host with the call's session, the card t
       content: [
         {
           type: 'text',
-          text: `I picked ${ISSUE} in the Good First Token card, which claimed it as claim c_e2eclaim1. Call claim_issue with sessionId s_e2e1 and issue ${ISSUE} to get the claim, ask me "Any special instructions for this one?", then work it.`,
+          text: `I picked ${ISSUE} in the Good First Token card, which claimed it as claim c_e2eclaim1. Call claim_issue with sessionId s_e2e1, issue ${ISSUE}, and picked true to get the claim, ask me "Any special instructions for this one?", then work it.`,
         },
       ],
     },
