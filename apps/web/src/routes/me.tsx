@@ -1,6 +1,7 @@
 import {
   MAX_PR_DESCRIPTION,
   productName,
+  REQUEST_STATUS_WORDS,
   REVIEW_WINDOW_MS,
   takesTrigger,
   TRIGGER_HARNESSES,
@@ -24,7 +25,7 @@ import { Rail, RailHead, RailSection } from '../components/Rail';
 import { SplitBadge, SplitBadges } from '../components/SplitBadge';
 import type { Connection } from '../mcp/connections';
 import type { ReviewItem } from '../mcp/submit';
-import { getMePage, type Queue } from '../me/data';
+import { getMePage, type Queue, type RequestsShown } from '../me/data';
 import type { FollowedPr, FollowThroughShown, WakeShown } from '../me/follow';
 import {
   everyText,
@@ -41,6 +42,8 @@ import {
   when,
 } from '../me/follow-words';
 import { answerMeForm } from '../me/page';
+import { BLOCKED_REQUESTS, REQUEST_STATUS_NAMES, REQUESTS_UNREADABLE } from '../me/request-words';
+import { askedOn } from '../requests/words';
 import { ME_PATH } from '../me/paths';
 import accountCss from '../styles/account-page.css?url';
 import { routeHead } from '../readable/head';
@@ -286,6 +289,70 @@ function ReadyToOpen({ queue, now }: { queue: Queue; now: number }) {
       <p className="mono small faint account__note">
         {`Open the PR within ${String(REVIEW_WINDOW_MS / DAY)} days of the first submission.`}
       </p>
+    </RailSection>
+  );
+}
+
+/** One live request for a repo: its status, when it was asked, and Withdraw, which a blocked person's has none of. */
+function RequestItem({ request, blocked }: { request: RequestsShown['items'][number]; blocked: boolean }) {
+  return (
+    <li className="request-item">
+      <div className="request-item__head">
+        <span className="request-item__repo">
+          {request.projectUrl === null ? (
+            <span className="mono">{request.repo}</span>
+          ) : (
+            <a className="mono" href={request.projectUrl}>
+              {request.repo} ↗
+            </a>
+          )}
+        </span>
+        <Chip>{REQUEST_STATUS_NAMES[request.status]}</Chip>
+        <span className="mono small faint">{`asked ${askedOn(request.requestedAt)}`}</span>
+        {!blocked && (
+          <form method="post" action={ME_PATH} className="request-item__form">
+            <input type="hidden" name="action" value="withdraw_request" />
+            <input type="hidden" name="request" value={request.id} />
+            <Button type="submit" size="sm" aria-label={`Withdraw your request for ${request.repo}`}>
+              Withdraw
+            </Button>
+          </form>
+        )}
+      </div>
+      <p className="small muted request-item__words">{REQUEST_STATUS_WORDS[request.status]}</p>
+    </li>
+  );
+}
+
+/** The person's live requests for a repo, newest first. It reads on its own, so the rest of the page shows when it can't be read. */
+function Requests({ requests }: { requests: RequestsShown | null }) {
+  return (
+    <RailSection>
+      <RailHead>
+        <Marker as="h2" count={requests !== null && requests.items.length > 0 ? requests.items.length : undefined}>
+          Your requests
+        </Marker>
+      </RailHead>
+      {requests === null ? (
+        <p className="account__empty">{REQUESTS_UNREADABLE}</p>
+      ) : (
+        <>
+          {requests.blocked && <p className="account__empty">{BLOCKED_REQUESTS}</p>}
+          {requests.items.length === 0 ? (
+            !requests.blocked && (
+              <p className="account__empty">
+                No requests yet. Ask your agent to request a repo, or <a href="/request">request one</a>.
+              </p>
+            )
+          ) : (
+            <ul className="requests">
+              {requests.items.map((request) => (
+                <RequestItem key={request.id} request={request} blocked={requests.blocked} />
+              ))}
+            </ul>
+          )}
+        </>
+      )}
     </RailSection>
   );
 }
@@ -706,6 +773,7 @@ function Me() {
           <Rail className="account__rail">
             {page.follow !== null && page.follow.prs.length > 0 && <OpenPrs follow={page.follow} now={page.now} />}
             <ReadyToOpen queue={page.queue} now={page.now} />
+            <Requests requests={page.requests} />
           </Rail>
           <aside className="account__aside">
             {page.follow === null ? (

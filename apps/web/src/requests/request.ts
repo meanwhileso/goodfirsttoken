@@ -16,9 +16,10 @@ import {
   getLiveRequestByName,
   getPerson,
   getProject,
+  listLiveRequests,
   listProjectsWithRepoId,
   storedRepoIds,
-  withdrawRequest,
+  withdrawOwnRequest,
 } from '../db';
 import { gitHubUrls } from '../github';
 import { ownedBySite } from '../issue/path';
@@ -150,6 +151,39 @@ async function statusOf(db: D1Database, name: string, identity: RepoIdentity): P
   return { status: 'not_listed', project: null };
 }
 
+/** One of a person's live requests, with where it stands now. */
+export interface RequestStanding {
+  id: string;
+  /** The repo as GitHub named it when the person asked. */
+  repo: string;
+  status: RequestStatus;
+  /** The project page, when the repo has one. */
+  projectUrl: string | null;
+  requestedAt: number;
+}
+
+/**
+ * The person's live requests, newest first, each with its status by the same
+ * rule request_repo answers with. It reads the database alone and asks
+ * GitHub nothing, so a project stored before IDs were, with no ID filled in
+ * yet, doesn't match: matching it takes GitHub's word on when the repo was made.
+ */
+export async function liveRequests(db: D1Database, person: number, origin: string): Promise<RequestStanding[]> {
+  const live = await listLiveRequests(db, person);
+  return Promise.all(
+    live.map(async (request) => {
+      const { status, project } = await statusOf(db, request.repo, { id: request.repoId, createdAt: null });
+      return {
+        id: request.id,
+        repo: request.repo,
+        status,
+        projectUrl: project === null ? null : `${origin}/${project.repo}`,
+        requestedAt: request.requestedAt,
+      };
+    }),
+  );
+}
+
 function answerOf(repo: string, status: RequestStatus, requested: boolean, project: ProjectRecord | null, origin: string): RequestAnswer {
   return {
     repo,
@@ -249,11 +283,11 @@ export async function requestRepo(
     // is found by the name GitHub gave when the person asked.
     if (found === null || identity === null) {
       const live = await getLiveRequestByName(db, caller.githubId, asked);
-      if (live !== null) await withdrawRequest(db, live.id, now);
+      if (live !== null) await withdrawOwnRequest(db, caller.githubId, live.id, now);
       return answerOf(live?.repo ?? asked, 'not_listed', false, null, origin);
     }
     const live = await getLiveRequest(db, caller.githubId, identity.id);
-    if (live !== null) await withdrawRequest(db, live.id, now);
+    if (live !== null) await withdrawOwnRequest(db, caller.githubId, live.id, now);
     const { status, project } = await statusOf(db, found.full_name, identity);
     return answerOf(found.full_name, status, false, project, origin);
   }

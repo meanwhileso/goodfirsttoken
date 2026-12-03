@@ -66,6 +66,15 @@ export async function getLiveRequestByName(db: D1Database, person: number, repo:
   return row === null ? null : toRequest(row);
 }
 
+/** The person's live requests, newest first, at most MAX_LIVE_REQUESTS. */
+export async function listLiveRequests(db: D1Database, person: number): Promise<RepoRequest[]> {
+  const { results } = await db
+    .prepare('SELECT * FROM repo_requests WHERE github_id = ? AND withdrawn_at IS NULL ORDER BY requested_at DESC, id DESC LIMIT ?')
+    .bind(mustParse(githubId, person, 'githubId'), MAX_LIVE_REQUESTS)
+    .all<RequestRow>();
+  return results.map(toRequest);
+}
+
 /** What adding a request did. */
 export type AddedRequest =
   | { added: RepoRequest }
@@ -112,11 +121,14 @@ export async function addRequest(
   return { limit: 'live' };
 }
 
-/** Withdraws the request at `now`. True when it was live. */
-export async function withdrawRequest(db: D1Database, id: string, now: number): Promise<boolean> {
+/**
+ * Withdraws the person's own live request by its ID at `now`. True when it
+ * was theirs and live. Another person's request changes nothing.
+ */
+export async function withdrawOwnRequest(db: D1Database, person: number, id: string, now: number): Promise<boolean> {
   const result = await db
-    .prepare('UPDATE repo_requests SET withdrawn_at = ? WHERE id = ? AND withdrawn_at IS NULL')
-    .bind(checkTime(now), id)
+    .prepare('UPDATE repo_requests SET withdrawn_at = ? WHERE id = ? AND github_id = ? AND withdrawn_at IS NULL')
+    .bind(checkTime(now), id, mustParse(githubId, person, 'githubId'))
     .run();
   return result.meta.changes === 1;
 }

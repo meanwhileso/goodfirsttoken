@@ -3416,8 +3416,9 @@ site's way to ask. They call the same code as `request_repo`.
 ## Your queue on /me
 
 `/me` is the signed-in person's own page: their open PRs and how their
-agent follows each, their review queue, their follow-through mode, wakes,
-and feed, their connected agents, their interests, and sign-out. What it
+agent follows each, their review queue, their requests for a repo, their
+follow-through mode, wakes, and feed, their connected agents, their
+interests, and sign-out. What it
 shows, and in what order, is in
 [brand/brief-website.md](../brand/brief-website.md).
 
@@ -3491,6 +3492,37 @@ empty. It never holds the agent's summary.
   to the body as LF, like the rest of the description.
 - When the work isn't cleared, the page doesn't keep the words, and the
   field starts empty again.
+
+**Your requests** come after the review queue and before the connected
+agents. They are the person's live requests for a repo, under
+[Requesting a repo](#requesting-a-repo), newest first, read from the
+database alone: `liveRequests` in `src/requests/request.ts` works out each
+one's status with the rule `request_repo` answers with, so the page and the
+tool say the same, and nothing asks GitHub.
+
+- Each row has the repo as GitHub named it when the person asked, its
+  status as a chip (`not listed yet`, `listed`, or `paused`), when they
+  asked, to the day in UTC, and the status's words, as in the table under
+  Requesting a repo. A `listed` or `paused` repo links to its project page.
+  Under 720 pixels a row's parts wrap onto a second line.
+- A repo that gained a project since the person asked shows its new
+  status, and the request stays live. A project stored before IDs were,
+  with no ID yet, doesn't match here, since matching it takes GitHub's word
+  on when the repo was made.
+- Every live request has Withdraw. It takes the request back by its ID,
+  as `request_repo` does with `withdraw: true`, and keeps the row, so it
+  still counts toward the day's requests. A request that isn't the
+  person's, or is already withdrawn, changes nothing, and the notice says
+  so. The page's notice names the repo it took back.
+- A blocked donor's requests are listed, with "Your account can't make
+  requests." and no Withdraw.
+- With no request, the section says "No requests yet. Ask your agent to
+  request a repo, or request one", with a link to `/request`.
+- `/me.md` tells an agent how to take a live request back: call
+  `request_repo` with the repo and `withdraw: true`.
+- It is read on its own. When the database can't answer, the section says
+  its requests can't be read, and the rest of the page shows. `/me.md` has
+  the same section.
 
 **Open PRs** come first, above the review queue, when the person has any.
 Each is a PR `start_session` and `my_work` list under `openPrs`, under The
@@ -3569,7 +3601,7 @@ saved the same way, so the person's agent reads the same interests from
 `start_session`. A form that breaks the schema saves nothing, and says
 why.
 
-**Forms.** The Open PR, follow-through, and interests forms post to `/me`.
+**Forms.** The Open PR, Withdraw, follow-through, and interests forms post to `/me`.
 Disconnect and sign-out post under `/auth`, under [Signing in](#signing-in).
 
 - A form to `/me` is checked as Disconnect is. It has to come from the site

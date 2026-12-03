@@ -20,11 +20,12 @@ import type { NoticeParams } from '../auth/notice-params';
 import { PermissionRefused, type Caller } from '../auth/permissions';
 import { readSignedIn, siteCaller, type SignedIn } from '../auth/session';
 import { siteOrigin } from '../auth/settings';
-import { getPerson, getWake, listWakes, removeTrigger, saveTrigger, setInterests, turnTriggerOn } from '../db';
+import { getBlock, getPerson, getWake, listLiveRequests, listWakes, removeTrigger, saveTrigger, setInterests, turnTriggerOn, withdrawOwnRequest } from '../db';
 import { GitHubError } from '../github';
 import { endLapsedConnections, listConnections, type Connection } from '../mcp/connections';
 import { setFollowThroughAs } from '../mcp/donor';
 import { openPrAs, readyToOpen, type Opened, type ReviewItem } from '../mcp/submit';
+import { liveRequests, type RequestStanding } from '../requests/request';
 import { sealTriggerKey } from '../sync/triggers';
 import { readFollowThrough, type FollowThroughShown } from './follow';
 import { HARNESS_NAMES, MODE_NAMES } from './follow-words';
@@ -51,6 +52,14 @@ export type Queue =
   /** It couldn't be read, as when GitHub or the database didn't answer. */
   | { state: 'unreadable' };
 
+/** The person's live requests for repos, or whether their account can make more. */
+export interface RequestsShown {
+  /** True when an admin blocked the person, so the page offers no Withdraw. */
+  blocked: boolean;
+  /** Newest first. */
+  items: RequestStanding[];
+}
+
 export interface MePage {
   /** When the page was read, for how long work has left. */
   now: number;
@@ -63,6 +72,8 @@ export interface MePage {
   follow: FollowThroughShown | null;
   agents: Connection[];
   queue: Queue;
+  /** Their live requests for a repo, or null when the database couldn't answer. */
+  requests: RequestsShown | null;
   /** Null until the person saves some, here or with set_interests. */
   interests: Interests | null;
   /** What the last form did, when the page came back from one. */
@@ -114,6 +125,17 @@ async function readFollow(person: number, now: number): Promise<FollowThroughSho
   }
 }
 
+/** The person's live requests and whether they are blocked, from the database alone, or null when it couldn't be read. */
+async function readRequests(person: number, origin: string): Promise<RequestsShown | null> {
+  try {
+    const [items, block] = await Promise.all([liveRequests(env.DB, person, origin), getBlock(env.DB, person)]);
+    return { blocked: block !== null, items };
+  } catch (error) {
+    console.error(`Requests on /me weren't read: ${failureReason(error)}`);
+    return null;
+  }
+}
+
 /**
  * What /me shows the signed-in person: their connected agents, their review
  * queue, their open PRs and how each is followed, and their interests. Anyone else is sent to sign in, with nothing
@@ -128,14 +150,15 @@ export async function loadMePage(
   if (!signedIn) return { result: { state: 'signed_out' }, setCookies };
   const origin = siteOrigin(request);
   const now = Date.now();
-  const [agents, queue, person, follow, notice] = await Promise.all([
+  const [agents, queue, requests, person, follow, notice] = await Promise.all([
     readAgents(origin, signedIn.githubId, now),
     readQueue(siteCaller(signedIn, origin), origin, now),
+    readRequests(signedIn.githubId, origin),
     getPerson(env.DB, signedIn.githubId),
     readFollow(signedIn.githubId, now),
     verifiedNotice(noticePurpose(signedIn), params),
   ]);
-  const page = { now, login: signedIn.login, agents, queue, follow, interests: person?.interests ?? null, notice };
+  const page = { now, login: signedIn.login, agents, queue, requests, follow, interests: person?.interests ?? null, notice };
   return { result: { state: 'ready', page }, setCookies };
 }
 
@@ -329,10 +352,25 @@ async function triggerForm(caller: Caller, form: FormData, now: number): Promise
 
 const TRIGGER_ACTIONS = new Set(['save_trigger', 'remove_trigger', 'trigger_on']);
 
+/**
+ * Takes back one of the person's live requests for a repo, as the request
+ * action does, from the database alone. Another person's request, or one
+ * already withdrawn, changes nothing.
+ */
+async function withdrawForm(caller: Caller, form: FormData, now: number): Promise<string> {
+  const id = field(form, 'request') ?? '';
+  const stored = /^[A-Za-z0-9_-]{1,64}$/.test(id) ? (await listLiveRequests(env.DB, caller.githubId)).find((one) => one.id === id) : undefined;
+  if (stored === undefined || !(await withdrawOwnRequest(env.DB, caller.githubId, id, now))) {
+    return 'Nothing changed. You have no live request like that.';
+  }
+  return `Withdrew your request for ${stored.repo}.`;
+}
+
 async function runForm(caller: Caller, form: FormData, now: number, origin: string): Promise<string> {
   const action = form.get('action');
   if (action === 'open_pr') return openPrForm(caller, form, now);
   if (action === 'interests') return interestsForm(caller, form);
+  if (action === 'withdraw_request') return withdrawForm(caller, form, now);
   if (typeof action === 'string' && FOLLOW_ACTIONS.has(action)) return followForm(caller, form, now, origin);
   if (typeof action === 'string' && TRIGGER_ACTIONS.has(action)) return triggerForm(caller, form, now);
   return 'Nothing changed. That form does nothing here.';

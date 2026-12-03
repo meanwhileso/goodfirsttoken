@@ -8,6 +8,7 @@ import {
   MAX_OPEN_PRS_PER_DONOR,
   MIN_CLAIMS_PER_ISSUE,
   MIN_OPEN_PRS_PER_DONOR,
+  REQUEST_STATUS_WORDS,
   takesTrigger,
   type FeedEvent,
   type FollowUpRecord,
@@ -35,6 +36,7 @@ import { formatRate, formatTokens } from '../leaderboard/format';
 import type { LivePage } from '../live/load';
 import { followUpSource } from '@goodfirsttoken/core/text';
 import type { FollowThroughShown } from '../me/follow';
+import { BLOCKED_REQUESTS, REQUEST_STATUS_NAMES, REQUESTS_UNREADABLE, WITHDRAW_BY_AGENT } from '../me/request-words';
 import {
   everyText,
   HARNESS_NAMES,
@@ -638,6 +640,7 @@ export function meMarkdown(origin: string, page: MePage): string {
                 `${link(item.title, item.liveUrl)} (${text(item.issue)}): ${link('diff', item.diffUrl)}, ${timeLeft(item.expiresAt, page.now)}${item.prFromBranch === null ? '' : `. Your PR is open: ${link(`#${String(item.prFromBranch.number)}`, item.prFromBranch.url)}`}${item.toOpen === null ? '' : `. Ready to open: ${link('open the PR on GitHub', item.toOpen.compareUrl)}${item.toOpen.bodyInLink ? '' : `. The description is too long for the link, so copy it from ${link('this page', `${origin}/me`)}`}`}${item.openable ? '' : `. Can't open it now: ${text(item.reason ?? 'release the claim.')}`}`,
             ),
           ) ?? 'Nothing waiting for you.');
+  const requests = page.requests;
   const interests = page.interests;
   const follow = page.follow;
   return doc([
@@ -647,6 +650,21 @@ export function meMarkdown(origin: string, page: MePage): string {
     follow !== null && followedPrsMarkdown(follow, page.now),
     '## Submitted work',
     queue,
+    '## Your requests',
+    requests === null
+      ? REQUESTS_UNREADABLE
+      : [
+          requests.blocked && BLOCKED_REQUESTS,
+          list(
+            requests.items.map(
+              (request) =>
+                `${request.projectUrl === null ? text(request.repo) : link(request.repo, request.projectUrl)}: ${text(REQUEST_STATUS_NAMES[request.status])}, asked ${askedOn(request.requestedAt)}. ${text(REQUEST_STATUS_WORDS[request.status])}`,
+            ),
+          ) ?? (requests.blocked ? null : `No requests yet. Ask your agent to request a repo, or ${link('request one', `${origin}/request`)}.`),
+          requests.items.length > 0 && !requests.blocked && WITHDRAW_BY_AGENT,
+        ]
+          .filter((part) => part !== null && part !== false)
+          .join('\n\n'),
     follow === null && "Your open PRs can't be read right now. Try again in a moment.",
     ...(follow !== null && (follow.prs.length > 0 || follow.wakes.length > 0)
       ? ['## Follow-through', ...followThroughMarkdown(origin, page.login, follow)]
