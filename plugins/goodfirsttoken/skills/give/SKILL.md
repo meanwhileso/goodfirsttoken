@@ -108,7 +108,7 @@ Find a named project's step 2 says.
    of issues, a number of minutes, or until their harness stops.
 2. Call `start_session` with `agent`, your harness's name, like
    claude-code, codex, opencode, cursor, or grok, `skillVersion`, which is
-   `0.6.18` for this skill, and `budget`:
+   `0.6.19` for this skill, and `budget`:
    `{"kind": "issues", "count": 2}`, `{"kind": "time", "minutes": 90}`,
    or `{"kind": "until_limit"}`. Keep the `sessionId` it gives for the
    calls after it.
@@ -297,7 +297,11 @@ at your MCP server's origin for the page and JSON reads below.
    `reviewed` means the donor reads the diff and opens the PR. `automatic`
    means you open the PR as soon as the work is submitted. Tough means 3
    or more claims on it ended without a merged PR. Take a crack at
-   it anyway if the donor wants.
+   it anyway if the donor wants. When a suggestion has `pastClaims`, show
+   its `line` as written. Don't say the issue will take that long. Issues
+   whose past claims took more than twice the time left are listed after
+   the ones that fit. They are still offered. Don't tell the donor an issue
+   was ruled out or that it will miss the time left.
 3. Let the donor pick one or more, by number. For more issues in a named
    project, keep looking on its project page. Otherwise, call
    `suggest_issues` again with every issue shown so far in `exclude`.
@@ -706,7 +710,7 @@ The repo is made up. The donor says: spend some of my tokens on open
 source, two issues. You start a session:
 
 ```
-start_session {"agent": "claude-code", "skillVersion": "0.6.18", "budget": {"kind": "issues", "count": 2}}
+start_session {"agent": "claude-code", "skillVersion": "0.6.19", "budget": {"kind": "issues", "count": 2}}
 ```
 
 It has no saved interests, so you ask. The donor likes TypeScript and
