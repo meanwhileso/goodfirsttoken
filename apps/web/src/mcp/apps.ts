@@ -26,7 +26,7 @@ export const views = {
   },
   'review-queue': {
     title: 'Review queue',
-    description: 'Work waiting to open as a PR, each with its diff and an Open PR button.',
+    description: 'Follow-ups, work waiting to open as a PR with its diff and an Open PR button, claims in progress, and open PRs.',
     live: false,
   },
 } as const;
