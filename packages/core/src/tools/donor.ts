@@ -642,11 +642,17 @@ export const claimIssue = defineTool({
     claConfirmed: httpsUrl
       .optional()
       .describe("The link of the project's CLA, which the donor confirmed they signed, as the refusal gave it."),
+    picked: z
+      .boolean()
+      .optional()
+      .describe("true only when the donor's message after a Pick in the card asks for it, since that Pick claimed the issue in this session."),
   }),
   output: z.object({
     claim: claimSummarySchema,
     /** The donor already held the issue, and this is that claim. */
     resumed: z.boolean(),
+    /** Resumed, and not the claim a Pick in this session just made, so it may be in progress in another session, and the donor says whether to work it. */
+    inProgress: z.boolean(),
     /** Slots taken on the issue, this claim's included. */
     slotsTaken: z.int().min(1),
     slots: z.int().min(1),
@@ -674,6 +680,8 @@ export const claimIssue = defineTool({
       out.resumed
         ? `Resumed claim ${out.claim.claimId} on ${out.claim.issue} · ${String(out.slotsTaken)} of ${String(out.slots)} slots taken`
         : `Claimed ${out.claim.issue} as claim ${out.claim.claimId} · ${String(out.slotsTaken)} of ${String(out.slots)} slots taken`,
+      out.inProgress &&
+        "This issue is already in progress, maybe in another of the donor's sessions. Ask the donor before you work it. Work it only if they say yes. If they say no, offer a different issue.",
       out.claim.title,
       `Issue: ${out.claim.url}`,
       `Live: ${out.claim.liveUrl}`,

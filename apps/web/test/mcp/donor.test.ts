@@ -462,6 +462,43 @@ describe('claim_issue', () => {
     ]);
   });
 
+  test("a second session with another agent that claims an issue the donor's first session holds gets that claim back, resumed, with the in-progress text", async () => {
+    await project(APP);
+    const issue = await tagged(APP);
+    const first = await donor('priya');
+    const other = await call(first.agent, 'start_session', { agent: 'codex', budget: { kind: 'until_limit' } });
+
+    const claimed = await call(first.agent, 'claim_issue', { sessionId: first.sessionId, issue });
+    const again = await call(first.agent, 'claim_issue', { sessionId: String(other.structuredContent?.sessionId), issue });
+
+    expect(again.structuredContent).toMatchObject({ resumed: true, inProgress: true, slotsTaken: 1, claim: claimed.structuredContent?.claim });
+    expect(textOf(again)).toContain("already in progress, maybe in another of the donor's sessions");
+    expect(textOf(again)).toContain('Ask the donor before you work it. Work it only if they say yes. If they say no, offer a different issue.');
+  });
+
+  test("the call a Pick's message asks for gives the claim back with no in-progress text, and a Pick's flag on an older session's claim still asks", async () => {
+    await project(APP);
+    const issue = await tagged(APP);
+    const first = await donor('priya');
+
+    // The card's Pick claims in the session, then its message asks for this call.
+    const picked = await call(first.agent, 'claim_issue', { sessionId: first.sessionId, issue });
+    const followUp = await call(first.agent, 'claim_issue', { sessionId: first.sessionId, issue, picked: true });
+
+    expect(followUp.structuredContent).toMatchObject({ resumed: true, inProgress: false, claim: picked.structuredContent?.claim });
+    expect(textOf(followUp)).toContain('Resumed claim');
+    expect(textOf(followUp)).not.toContain('already in progress');
+
+    // A session started after the claim can't have picked it. The wait keeps
+    // the two from sharing a millisecond.
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const later = await call(first.agent, 'start_session', { agent: 'codex', budget: { kind: 'until_limit' } });
+    const again = await call(first.agent, 'claim_issue', { sessionId: String(later.structuredContent?.sessionId), issue, picked: true });
+
+    expect(again.structuredContent).toMatchObject({ resumed: true, inProgress: true });
+    expect(textOf(again)).toContain('Ask the donor before you work it. Work it only if they say yes. If they say no, offer a different issue.');
+  });
+
   test('claiming an issue the donor holds resumes that claim, and takes no second slot and nothing from the budget', async () => {
     await project(APP);
     const issue = await tagged(APP);
@@ -472,6 +509,9 @@ describe('claim_issue', () => {
 
     expect(again.structuredContent).toMatchObject({ resumed: true, slotsTaken: 1, claim: first.structuredContent?.claim });
     expect(textOf(again)).toContain('Resumed claim');
+    expect(textOf(again)).toContain('Ask the donor before you work it. Work it only if they say yes. If they say no, offer a different issue.');
+    expect(textOf(first)).not.toContain('already in progress');
+    expect(first.structuredContent).toMatchObject({ inProgress: false });
     expect(await getSession(env.DB, sessionId)).toMatchObject({ issuesClaimed: 1 });
   });
 
@@ -1181,6 +1221,37 @@ describe('suggest_issues', () => {
     const result = await call(agent, 'suggest_issues', { sessionId, exclude: [shown] });
 
     expect(suggested(result)).toEqual([left]);
+  });
+
+  test("suggestions leave out the picks queued in the donor's other sessions, but not a session whose budget is spent, and not another donor's", async () => {
+    await project(APP);
+    const [queuedAlive, queuedSpent, queuedOther, left] = [
+      await tagged(APP),
+      await tagged(APP),
+      await tagged(APP),
+      await tagged(APP),
+    ];
+    const first = await donor('priya');
+    const second = await call(first.agent, 'start_session', { agent: 'claude-code', budget: { kind: 'until_limit' } });
+    const spent = await call(first.agent, 'start_session', { agent: 'claude-code', budget: { kind: 'issues', count: 1 } });
+    const kenji = await donor('kenji');
+    const claimedFirst = await tagged(APP);
+    const claimedSpent = await tagged(APP);
+    await call(first.agent, 'claim_issue', { sessionId: first.sessionId, issue: claimedFirst, queue: [queuedAlive] });
+    await call(first.agent, 'claim_issue', {
+      sessionId: String(spent.structuredContent?.sessionId),
+      issue: claimedSpent,
+      queue: [queuedSpent],
+    });
+    const claimedKenji = await tagged(APP);
+    await call(kenji.agent, 'claim_issue', { sessionId: kenji.sessionId, issue: claimedKenji, queue: [queuedOther] });
+
+    const result = await call(first.agent, 'suggest_issues', {
+      sessionId: String(second.structuredContent?.sessionId),
+      exclude: [claimedKenji, left],
+    });
+
+    expect([...suggested(result)].sort()).toEqual([queuedSpent, queuedOther].sort());
   });
 
   test('each suggestion carries its claimants and their agents, how many times it was claimed, and the tough badge after 3 claims that ended without a merged PR', async () => {

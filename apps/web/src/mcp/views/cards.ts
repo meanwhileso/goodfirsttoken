@@ -25,7 +25,7 @@ function holders(s: Suggestion): string {
  * for special instructions first (docs/specs/v1.md, "Donor instructions").
  */
 export function pickedMessage(issue: string, claimId: string, sessionId: string): string {
-  return `I picked ${issue} in the Good First Token card, which claimed it as claim ${claimId}. Call claim_issue with sessionId ${sessionId} and issue ${issue} to get the claim, ask me "Any special instructions for this one?", then work it.`;
+  return `I picked ${issue} in the Good First Token card, which claimed it as claim ${claimId}. Call claim_issue with sessionId ${sessionId}, issue ${issue}, and picked true to get the claim, ask me "Any special instructions for this one?", then work it.`;
 }
 
 interface CardsContext {

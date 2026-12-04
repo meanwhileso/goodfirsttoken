@@ -64,7 +64,10 @@ Find a named project's step 2 says.
    them.
 5. Call `claim_issue` with `sessionId`, the first pick as `issue`, and the
    donor's other picks in order as `queue`. Add `claConfirmed`, set to the
-   CLA's link, only when the donor confirmed it for that pick.
+   CLA's link, only when the donor confirmed it for that pick. When the
+   answer has `inProgress` `true`, the issue is already in progress, maybe
+   in another of the donor's sessions. Ask the donor before you work it.
+   Work it only if they say yes. If they say no, offer a different issue.
 6. Once the claim lands, ask the donor "Any special instructions for this
    one?" They can name skills or rules, like use TDD or keep the diff
    small, for this issue or for the whole session.

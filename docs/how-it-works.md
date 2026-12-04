@@ -705,7 +705,13 @@ their work, open their PRs, and release them through it.
 - A claim past its deadline frees its slot at once, even before its timer
   runs.
 - Claiming an issue you already hold gives back that claim, with the commit
-  it started from, and takes no second slot.
+  it started from, and takes no second slot. The answer's text says the
+  issue is already in progress, maybe in another of the donor's sessions,
+  and `inProgress` is true: "Ask the donor before you work it. Work it
+  only if they say yes. If they say no, offer a different issue." The
+  call a Pick in the card asks for passes `picked` true and gets the claim
+  back with `inProgress` false and no such text, when the claim was made
+  since this session started.
 - A new claim is `active`, with an ID the room makes and no token estimate.
 - Each room is named for its issue in lower case. Repo names compare
   without case, so every spelling of an issue reaches the same room. A room
@@ -2863,7 +2869,8 @@ the donor's tools use the one rule, so they agree.
 - `suggest_issues` refuses a blocked donor with `donor_blocked`, and a
   session whose budget is spent with `budget_spent`.
 - It takes every issue waiting for an agent, and leaves out the issues in
-  `exclude`, the picks waiting in the session's queue, the issues the donor
+  `exclude`, the picks waiting in the session's queue and in the donor's
+  other sessions that still have budget, the issues the donor
   holds a slot on, which `start_session` offers to resume, and the projects
   where the donor reached the open-PR cap. An issue two projects keep counts
   once, for the project a claim would go to.
@@ -4637,7 +4644,10 @@ inputs, outputs, and descriptions defined here: the donor's fifteen, under
   of issues, a number of minutes, or `until_limit`, and the skill's version,
   like 0.6.7, when the skill sends it.
 - `suggest_issues` returns at most 3 issues, and takes the ones already shown
-  to leave out.
+  to leave out. It also leaves out the picks queued in the donor's other
+  sessions that still have budget, so two sessions at once split the work.
+  Two suggests that land before either session queues or claims anything can
+  still offer the same issue.
 - `claim_issue` takes an issue, or none to claim the next pick waiting in
   the session, a `queue` of up to 20 picks, and `claConfirmed`, the
   `https` link of the project's CLA that the donor confirmed they signed,
@@ -4874,11 +4884,11 @@ Apps shows each tool's text, as a terminal harness does.
 - A claim turns the card into the claim, with its issue's live lines under
   it, as the live feed shows them, and every other card's Pick is off. The
   view then puts a message from the donor in the conversation, which tells
-  the agent the issue and the claim, to call `claim_issue` with them, which
-  gives back that claim, resumed, and to ask the donor "Any special
-  instructions for this one?" before it works the issue, as after a pick in
-  the terminal. When the host won't take the message, the card says to
-  tell the agent.
+  the agent the issue and the claim, to call `claim_issue` with them and
+  `picked` true, which gives back that claim, resumed, with `inProgress`
+  false, and to ask the donor "Any special instructions for this one?"
+  before it works the issue, as after a pick in the terminal. When the
+  host won't take the message, the card says to tell the agent.
 
 **The live feed**
 
@@ -6095,9 +6105,10 @@ finish the work. follow carries the same rules too.
   donor for it and passes it word for word. It never drafts it.
 - In a host that shows views, a Pick in the issue cards claims the issue
   and sends a message from the donor. The agent then calls `claim_issue`
-  with that issue, which gives back the claim, asks for special
-  instructions, and works it. The review queue's Open PR tells the agent
-  of each PR it opened, and the agent opens none of them again.
+  with that issue and `picked` true, which gives back the claim with
+  `inProgress` false, asks for special instructions, and works it. The
+  review queue's Open PR tells the agent of each PR
+  it opened, and the agent opens none of them again.
 - Each refusal a donor's tool can give has an entry with what to do.
 
 **give** spends a session's budget. When the donor names a project, it
