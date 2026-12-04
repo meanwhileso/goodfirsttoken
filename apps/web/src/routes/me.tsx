@@ -26,6 +26,8 @@ import { SplitBadge, SplitBadges } from '../components/SplitBadge';
 import type { Connection } from '../mcp/connections';
 import type { ReviewItem } from '../mcp/submit';
 import { getMePage, type Queue, type RequestsShown } from '../me/data';
+import type { OwnProject } from '../me/projects';
+import { PROJECT_STATUS_NAMES, PROJECTS_UNREADABLE, REGISTER_AGAIN } from '../me/project-words';
 import type { FollowedPr, FollowThroughShown, WakeShown } from '../me/follow';
 import {
   everyText,
@@ -289,6 +291,62 @@ function ReadyToOpen({ queue, now }: { queue: Queue; now: number }) {
       <p className="mono small faint account__note">
         {`Open the PR within ${String(REVIEW_WINDOW_MS / DAY)} days of the first submission.`}
       </p>
+    </RailSection>
+  );
+}
+
+/** One project the person registered: its status, its reason in quotes, and when. A rejected one offers to register it again. */
+function ProjectItem({ project }: { project: OwnProject }) {
+  return (
+    <li className="request-item">
+      <div className="request-item__head">
+        <span className="request-item__repo">
+          {project.projectUrl === null ? (
+            <span className="mono">{project.repo}</span>
+          ) : (
+            <a className="mono" href={project.projectUrl}>
+              {project.repo} ↗
+            </a>
+          )}
+        </span>
+        <Chip variant={project.status === 'rejected' ? 'tough' : undefined}>{PROJECT_STATUS_NAMES[project.status]}</Chip>
+        <span className="mono small faint">{`${project.status === 'pending' ? 'registered ' : ''}${askedOn(project.at)}`}</span>
+      </div>
+      {(project.reason !== null || project.pausedBy !== null) && (
+        <p className="small muted request-item__words">
+          {project.reason !== null && <>&ldquo;{project.reason}&rdquo;</>}
+          {project.reason !== null && project.pausedBy !== null && ' '}
+          {project.pausedBy !== null && `by @${project.pausedBy}`}
+        </p>
+      )}
+      {project.status === 'rejected' && (
+        <p className="small request-item__words">
+          <a href="/maintainers">{REGISTER_AGAIN} ↗</a>
+        </p>
+      )}
+    </li>
+  );
+}
+
+/** The projects the person registered, newest first. With none, the section doesn't show. It reads on its own, so the rest of the page shows when it can't be read. */
+function Projects({ projects }: { projects: OwnProject[] | null }) {
+  if (projects !== null && projects.length === 0) return null;
+  return (
+    <RailSection>
+      <RailHead>
+        <Marker as="h2" count={projects === null ? undefined : projects.length}>
+          Your projects
+        </Marker>
+      </RailHead>
+      {projects === null ? (
+        <p className="account__empty">{PROJECTS_UNREADABLE}</p>
+      ) : (
+        <ul className="requests">
+          {projects.map((project) => (
+            <ProjectItem key={project.repo} project={project} />
+          ))}
+        </ul>
+      )}
     </RailSection>
   );
 }
@@ -773,6 +831,7 @@ function Me() {
           <Rail className="account__rail">
             {page.follow !== null && page.follow.prs.length > 0 && <OpenPrs follow={page.follow} now={page.now} />}
             <ReadyToOpen queue={page.queue} now={page.now} />
+            <Projects projects={page.projects} />
             <Requests requests={page.requests} />
           </Rail>
           <aside className="account__aside">

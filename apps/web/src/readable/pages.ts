@@ -36,6 +36,7 @@ import { formatRate, formatTokens } from '../leaderboard/format';
 import type { LivePage } from '../live/load';
 import { followUpSource } from '@goodfirsttoken/core/text';
 import type { FollowThroughShown } from '../me/follow';
+import { PROJECT_STATUS_NAMES, PROJECTS_UNREADABLE, REGISTER_AGAIN } from '../me/project-words';
 import { BLOCKED_REQUESTS, REQUEST_STATUS_NAMES, REQUESTS_UNREADABLE, WITHDRAW_BY_AGENT } from '../me/request-words';
 import {
   everyText,
@@ -650,6 +651,19 @@ export function meMarkdown(origin: string, page: MePage): string {
     follow !== null && followedPrsMarkdown(follow, page.now),
     '## Submitted work',
     queue,
+    ...(page.projects !== null && page.projects.length === 0
+      ? []
+      : [
+          '## Your projects',
+          page.projects === null
+            ? PROJECTS_UNREADABLE
+            : list(
+                page.projects.map(
+                  (project) =>
+                    `${project.projectUrl === null ? text(project.repo) : link(project.repo, project.projectUrl)}: ${text(PROJECT_STATUS_NAMES[project.status])}${project.reason === null ? '' : `, "${text(project.reason)}"`}${project.pausedBy === null ? '' : `${project.reason === null ? ',' : ''} by @${text(project.pausedBy)}`}, ${project.status === 'pending' ? 'registered ' : ''}${askedOn(project.at)}${project.status === 'rejected' ? `. ${link(REGISTER_AGAIN, `${origin}/maintainers`)}` : ''}`,
+                ),
+              ),
+        ]),
     '## Your requests',
     requests === null
       ? REQUESTS_UNREADABLE

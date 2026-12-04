@@ -24,6 +24,8 @@ import { SITE } from './hosts';
 const DESKTOP = 'sample-owner/sample-desktop#1431';
 const BUNDLER = 'sample-owner/sample-bundler#120';
 const REQUESTED = 'sample-owner/sample-cli';
+const REGISTERED = 'sample-owner/sample-notes';
+const REASON = 'No tagged issues yet.';
 const AGENT = 'Good First Token skill run (priya)';
 const SUMMARY = 'Adds a note on the second resume.';
 const WIDTHS = [390, 1280];
@@ -465,6 +467,53 @@ test("priya's request shows on /me as not listed yet, shows as listed once an ad
   await expect(page.getByRole('status')).toContainText(`Withdrew your request for ${REQUESTED}.`);
   await expect(row).toHaveCount(0);
   expect(await call('request_repo', { repo: REQUESTED })).toMatchObject({ status: 'listed', requested: false });
+});
+
+test("a maintainer's registration shows on /me as waiting for review, then as rejected with its reason after a sample admin rejects it", async ({ page }) => {
+  const maintainer = await connectAgent(SITE, runAddress(), MAINTAINER);
+  const admin = await connectAgent(SITE, runAddress(), ADMIN);
+  try {
+    const answerOf = async (client: Client, name: string, args: Record<string, unknown>) => {
+      const result = await client.callTool({ name, arguments: args });
+      const text = (result.content as { type: string; text?: string }[]).map((part) => part.text ?? '').join('\n');
+      expect(result.isError, text).toBeFalsy();
+      return (result.structuredContent ?? {}) as Record<string, unknown>;
+    };
+    // Earlier specs and runs may have left the repo registered, so an admin removes any such project first.
+    await admin.callTool({ name: 'admin_remove_project', arguments: { repo: REGISTERED, note: 'The spec registers it again from nothing.' } });
+    const proposal = await answerOf(maintainer, 'register_project', { repo: REGISTERED });
+    await answerOf(maintainer, 'register_project', { repo: REGISTERED, settings: proposal.settings });
+
+    await devSignIn(page, MAINTAINER);
+    const projects = page.locator('section').filter({ has: page.getByRole('heading', { name: /Your projects/ }) });
+    const row = projects.locator('.request-item').filter({ hasText: REGISTERED });
+    await expect(row).toContainText('waiting for review');
+    await expect(row).toContainText('registered');
+    await expect(row.getByRole('link')).toHaveCount(0);
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(row).toBeVisible();
+      expect(await scrollsSideways(page)).toBe(false);
+    }
+
+    const queue = await answerOf(admin, 'admin_queue', { kind: 'registration' });
+    const waiting = (queue.items as { id: string; repo: string }[]).find((one) => one.repo === REGISTERED);
+    expect(waiting, 'the registration waits for an admin').toBeDefined();
+    expect(await answerOf(admin, 'admin_decide', { id: waiting?.id, decision: 'reject', reason: REASON })).toMatchObject({ status: 'rejected' });
+
+    await page.reload();
+    await expect(row).toContainText('rejected');
+    await expect(row).not.toContainText('waiting for review');
+    await expect(row).toContainText(REASON);
+    await expect(row.getByRole('link', { name: /Register it again/ })).toHaveAttribute('href', '/maintainers');
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await scrollsSideways(page)).toBe(false);
+    }
+  } finally {
+    await maintainer.close();
+    await admin.close();
+  }
 });
 
 test('Disconnect on /me cuts the agent off, and its next tool call fails', async ({ page }) => {

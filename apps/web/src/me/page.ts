@@ -28,6 +28,7 @@ import { openPrAs, readyToOpen, type Opened, type ReviewItem } from '../mcp/subm
 import { liveRequests, type RequestStanding } from '../requests/request';
 import { sealTriggerKey } from '../sync/triggers';
 import { readFollowThrough, type FollowThroughShown } from './follow';
+import { ownProjects, type OwnProject } from './projects';
 import { HARNESS_NAMES, MODE_NAMES } from './follow-words';
 import { ME_PATH } from './paths';
 import { followRefusalText, openPrRefusalText } from './refusals';
@@ -72,6 +73,8 @@ export interface MePage {
   follow: FollowThroughShown | null;
   agents: Connection[];
   queue: Queue;
+  /** The projects they registered, newest first, or null when the database couldn't answer. */
+  projects: OwnProject[] | null;
   /** Their live requests for a repo, or null when the database couldn't answer. */
   requests: RequestsShown | null;
   /** Null until the person saves some, here or with set_interests. */
@@ -125,6 +128,16 @@ async function readFollow(person: number, now: number): Promise<FollowThroughSho
   }
 }
 
+/** The projects the person registered, from the database alone, or null when it couldn't be read. */
+async function readProjects(person: number, origin: string): Promise<OwnProject[] | null> {
+  try {
+    return await ownProjects(env.DB, person, origin);
+  } catch (error) {
+    console.error(`Projects on /me weren't read: ${failureReason(error)}`);
+    return null;
+  }
+}
+
 /** The person's live requests and whether they are blocked, from the database alone, or null when it couldn't be read. */
 async function readRequests(person: number, origin: string): Promise<RequestsShown | null> {
   try {
@@ -150,15 +163,16 @@ export async function loadMePage(
   if (!signedIn) return { result: { state: 'signed_out' }, setCookies };
   const origin = siteOrigin(request);
   const now = Date.now();
-  const [agents, queue, requests, person, follow, notice] = await Promise.all([
+  const [agents, queue, projects, requests, person, follow, notice] = await Promise.all([
     readAgents(origin, signedIn.githubId, now),
     readQueue(siteCaller(signedIn, origin), origin, now),
+    readProjects(signedIn.githubId, origin),
     readRequests(signedIn.githubId, origin),
     getPerson(env.DB, signedIn.githubId),
     readFollow(signedIn.githubId, now),
     verifiedNotice(noticePurpose(signedIn), params),
   ]);
-  const page = { now, login: signedIn.login, agents, queue, requests, follow, interests: person?.interests ?? null, notice };
+  const page = { now, login: signedIn.login, agents, queue, projects, requests, follow, interests: person?.interests ?? null, notice };
   return { result: { state: 'ready', page }, setCookies };
 }
 
