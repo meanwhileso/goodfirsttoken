@@ -3521,33 +3521,32 @@ empty. It never holds the agent's summary.
   field starts empty again.
 
 **Your projects** come after the review queue and before your requests.
-They are the projects the person registered as a maintainer, newest first by the day
-each shows, read from the database alone: `ownProjects` in `src/me/projects.ts` asks
-GitHub for nothing and checks no role, since these are the person's own
-registrations and the reasons on them were written to them. A project an
-admin listed from its policy isn't theirs until they register it and take
-the listing over.
+They are the projects the person registered as a maintainer, newest first
+by the day each shows, read from the database alone: `ownProjects` in
+`src/me/projects.ts` asks GitHub for nothing and checks no role, since
+these are the person's own registrations and the reasons on them were
+written to them. A project an admin listed from its policy isn't theirs
+until they register it and take the listing over.
 
 - Each row has the repo, its status as a chip (`waiting for review`,
   `approved`, `paused`, or `rejected`), and a date: the day it was
   registered for a project waiting for review, and the day it got its
-  status for the rest, in UTC. A paused or rejected project shows its reason
-  in quotes, since a person wrote it, and a paused one shows who paused it
-  when someone did. A project Good First Token paused on its own names no
-  one.
+  status for the rest, in UTC. A paused or rejected project shows its
+  reason in quotes, since a person wrote it, and a paused one shows who
+  paused it when someone did. A project Good First Token paused on its own
+  names no one.
 - A project with a page links to it by the rule the project page uses
-  (`hasPage` in `src/project/shown.ts`): it is approved or paused, not on the
-  do-not-list, and not delisted. Until a page for it exists, the repo is
-  plain text.
-- A rejected project says it can be registered again, with a link to
-  `/maintainers`.
+  (`hasPage` in `src/project/shown.ts`): it is approved or paused, not on
+  the do-not-list, and not delisted. Until a page for it exists, the repo
+  is plain text.
+- A rejected project links "Register it again" to `/maintainers`.
 - A person who registered nothing sees no section, and neither does
   `/me.md`.
 - It is read on its own. When the database can't answer, the section says
   the projects can't be read, and the rest of the page shows. `/me.md` has
   the same section.
 
-**Your requests** come after the review queue and before the connected
+**Your requests** come after Your projects and before the connected
 agents. They are the person's live requests for a repo, under
 [Requesting a repo](#requesting-a-repo), newest first, read from the
 database alone: `liveRequests` in `src/requests/request.ts` works out each
