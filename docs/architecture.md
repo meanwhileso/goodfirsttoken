@@ -980,6 +980,8 @@ The rules are in [how-it-works.md](how-it-works.md#your-queue-on-me).
 | `src/me/follow.ts` | `readFollowThrough`: the person's open PRs, each with its state, follow-ups, and next check, their mode, and their wakes, each marked when it stopped |
 | `src/me/follow-words.ts` | The words for modes, states, harnesses, levels, steps, and next checks that the page, its notices, and `/me.md` share, with no server imports, so the page can use them |
 | `src/me/request-words.ts` | The words for a person's requests that the page and `/me.md` share: each status's name, the blocked donor's line, and the day a request was asked, with no server imports |
+| `src/me/projects.ts` | `ownProjects`: the projects the person registered, newest first, each with its status, reason, who paused it, and its project page when it has one, from the database alone |
+| `src/me/project-words.ts` | The words for a person's projects that the page and `/me.md` share: each status's name and the line for a rejected project, with no server imports |
 | `src/me/refusals.ts` | The page's words for each refusal `open_pr` and `set_follow_through` list, in one place |
 | `src/me/data.ts` | `getMePage`, the server function the route's loader calls |
 | `src/me/paths.ts` | The page's path, with no imports, so pages can use it |

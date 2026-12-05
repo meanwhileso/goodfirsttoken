@@ -312,6 +312,22 @@ export async function listRegisteredBy(db: D1Database, person: number, limit: nu
   return results.map((row) => mustParse(repoName, row.repo, 'repo'));
 }
 
+/**
+ * The projects a person registered as their maintainer, whatever their
+ * status, newest first by the day /me shows for each, which is when it was
+ * registered while it waits for review and when it got its status after
+ * that, at most `limit` of them. A project an admin listed
+ * from its policy isn't theirs, until they register it and take the listing
+ * over.
+ */
+export async function listOwnRegistrations(db: D1Database, person: number, limit: number): Promise<ProjectRecord[]> {
+  const { results } = await db
+    .prepare(`${SELECT_PROJECT} WHERE p.added_by = ? AND p.source = 'registered' ORDER BY CASE p.status WHEN 'pending' THEN p.added_at ELSE p.status_changed_at END DESC, p.repo LIMIT ?`)
+    .bind(mustParse(githubId, person, 'person'), mustParse(count, limit, 'limit'))
+    .all<ProjectRow>();
+  return results.map(toProject);
+}
+
 /** A project asking for help, with how many of its tagged issues wait for an agent. */
 export interface ProjectAskingForHelp {
   project: ProjectRecord;
