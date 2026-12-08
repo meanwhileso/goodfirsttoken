@@ -4,6 +4,7 @@ import {
   editSessionQueue,
   getSession,
   lastSession,
+  markSessionActive,
   returnSessionIssue,
   takeSessionIssue,
 } from '../../src/db';
@@ -31,6 +32,19 @@ describe('donor sessions', () => {
     });
     expect(await getSession(db, session.id)).toEqual(session);
     expect(await getSession(db, 's_missing')).toBeNull();
+  });
+
+  test('a session made before active_at existed reads as active when it started, and a call moves its activity forward', async () => {
+    const session = await createSession(
+      db,
+      { githubId: priya.githubId, agent: 'claude-code', budget: { kind: 'until_limit' } },
+      t0,
+    );
+    await db.prepare('UPDATE donor_sessions SET active_at = NULL WHERE id = ?').bind(session.id).run();
+
+    expect((await getSession(db, session.id))?.activeAt).toBe(t0);
+    await markSessionActive(db, session.id, t0 + HOUR);
+    expect((await getSession(db, session.id))?.activeAt).toBe(t0 + HOUR);
   });
 
   test('claims counted against a budget of issues at the same moment never take more than it has, and a count given back frees one', async () => {

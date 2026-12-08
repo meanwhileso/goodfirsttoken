@@ -7,7 +7,7 @@ import { budgetLeft, validate, sessionRecordSchema, type Budget } from '../src/i
 const MINUTE = 60_000;
 const startedAt = Date.UTC(2026, 8, 27, 12, 0, 0);
 
-const session = (budget: Budget, issuesClaimed = 0) => ({ budget, startedAt, issuesClaimed });
+const session = (budget: Budget, issuesClaimed = 0) => ({ budget, startedAt, activeAt: startedAt, issuesClaimed });
 
 describe('the session budget', () => {
   test('a budget of issues is spent once that many issues were claimed in the session', () => {

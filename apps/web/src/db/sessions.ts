@@ -19,6 +19,7 @@ interface SessionRow {
   agent: string;
   budget: string;
   started_at: number;
+  active_at: number | null;
   issues_claimed: number;
   queue: string;
 }
@@ -32,6 +33,8 @@ function toSession(row: SessionRow): SessionRecord {
       agent: row.agent,
       budget: fromJson(row.budget),
       startedAt: row.started_at,
+      // Sessions made before active_at existed read as active when they started.
+      activeAt: row.active_at ?? row.started_at,
       issuesClaimed: row.issues_claimed,
       queue: fromJson(row.queue),
     },
@@ -47,15 +50,15 @@ export async function createSession(
 ): Promise<SessionRecord> {
   const record = mustParse(
     sessionRecordSchema,
-    { ...session, id: newId('s'), startedAt: checkTime(now), issuesClaimed: 0, queue: [] },
+    { ...session, id: newId('s'), startedAt: checkTime(now), activeAt: checkTime(now), issuesClaimed: 0, queue: [] },
     'session',
   );
   await db
     .prepare(
-      `INSERT INTO donor_sessions (id, github_id, agent, budget, started_at, issues_claimed, queue)
-       VALUES (?, ?, ?, ?, ?, 0, '[]')`,
+      `INSERT INTO donor_sessions (id, github_id, agent, budget, started_at, active_at, issues_claimed, queue)
+       VALUES (?, ?, ?, ?, ?, ?, 0, '[]')`,
     )
-    .bind(record.id, record.githubId, record.agent, JSON.stringify(record.budget), record.startedAt)
+    .bind(record.id, record.githubId, record.agent, JSON.stringify(record.budget), record.startedAt, record.activeAt)
     .run();
   return record;
 }
@@ -66,6 +69,14 @@ export async function getSession(db: D1Database, sessionId: string): Promise<Ses
     .bind(mustParse(id, sessionId, 'sessionId'))
     .first<SessionRow>();
   return row === null ? null : toSession(row);
+}
+
+/** Moves the session's last activity forward to `now`, so its queue keeps hiding its picks. */
+export async function markSessionActive(db: D1Database, sessionId: string, now: number): Promise<void> {
+  await db
+    .prepare('UPDATE donor_sessions SET active_at = MAX(COALESCE(active_at, started_at), ?) WHERE id = ?')
+    .bind(checkTime(now), mustParse(id, sessionId, 'sessionId'))
+    .run();
 }
 
 /** The donor's most recent session, or null before their first. */

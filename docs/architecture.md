@@ -1810,7 +1810,7 @@ in `people`.
 | `wake_follow_ups` | The follow-ups `my_work` gave each wake as `newForWake`, when, and to which run | `wake_id`, `claim_id`, `comment_id` |
 | `trigger_follow_ups` | The follow-ups each wake's trigger was called for, and when, so each brings one call | `wake_id`, `claim_id`, `comment_id` |
 | `submissions` | Claim's submitted work: how it reached the branch, `files` or `branch`, `open_pr`'s clearance of pushed work, the repo and branch it is on, the latest submit's commit, paths, title, summary, notes on what was checked, agent, model, lines added and removed, why it waits for the donor, and when | `claim_id` |
-| `donor_sessions` | Donor session: harness, budget, start time, issues claimed, and the queue of picks | `id` |
+| `donor_sessions` | Donor session: harness, budget, start time, last active time, issues claimed, and the queue of picks | `id` |
 | `donor_blocks` | Blocked donor: reason, admin, and time | `github_id` |
 | `cla_confirmations` | Donor's confirmation that they signed a project's CLA: the link, and when | `github_id`, `project` |
 | `do_not_list` | Repo whose maintainers asked to be removed: note, admin, and time | `repo` |
@@ -1986,6 +1986,11 @@ that break the rules, so it returns the problems for the caller to show.
   when one asked a maintainer to review it again. Each is null on a row
   from before, which reads as nothing given to a run, no read of the head
   yet, and nothing told or asked.
+- **Migration `20261208180452_session_active_at.sql`** adds
+  `donor_sessions.active_at`, which `suggest_issues` and `claim_issue` move
+  forward. It is null for sessions made before it, which read as their
+  `started_at`. Only an `until_limit` session reads it, to stop hiding its
+  picks after 24 hours idle.
 - **Migration `0011_policy_rereads.sql`** makes `policy_reads` and
   `policy_changes`, owned by `src/db/rereads.ts`, and adds
   `crawl_candidates.fingerprint`, null for a find stored before.

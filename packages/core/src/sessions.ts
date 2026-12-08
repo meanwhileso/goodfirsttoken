@@ -30,6 +30,8 @@ export const sessionRecordSchema = z.object({
   agent: agentName,
   budget: budgetSchema,
   startedAt: epochMs,
+  /** When the session last called suggest_issues or claim_issue, or when it started. */
+  activeAt: epochMs,
   /** Issues claimed in this session, counted against a budget of issues. */
   issuesClaimed: count,
   /** The donor's picks not claimed yet, in order. */
@@ -71,6 +73,14 @@ export function budgetLeft(
       return { spent: false, issuesLeft: null, endsAt: null };
   }
 }
+
+/**
+ * How long an until_limit session's queue keeps its picks out of the
+ * donor's other sessions after it last called suggest_issues or
+ * claim_issue. A session with an issues or time budget keeps its picks out
+ * while it has budget, however long it idles.
+ */
+export const SESSION_IDLE_MS = 24 * 60 * 60 * 1000;
 
 /** A skill's version, its plugin's, like 0.6.7. */
 export const skillVersionSchema = z.string().regex(/^\d+\.\d+\.\d+$/, 'must be a version like 0.6.7');
