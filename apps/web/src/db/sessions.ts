@@ -77,6 +77,15 @@ export async function lastSession(db: D1Database, person: number): Promise<Sessi
   return row === null ? null : toSession(row);
 }
 
+/** The donor's sessions, the most recent first, up to `limit`. */
+export async function listPersonSessions(db: D1Database, person: number, limit = 50): Promise<SessionRecord[]> {
+  const { results } = await db
+    .prepare('SELECT * FROM donor_sessions WHERE github_id = ? ORDER BY started_at DESC, id LIMIT ?')
+    .bind(mustParse(githubId, person, 'githubId'), limit)
+    .all<SessionRow>();
+  return results.map(toSession);
+}
+
 /** How many times a change to a session is tried when other calls in it keep landing first. */
 const ATTEMPTS = 5;
 

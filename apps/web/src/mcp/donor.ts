@@ -52,6 +52,7 @@ import {
   getPr,
   getProject,
   getSession,
+  listPersonSessions,
   giveToWake,
   listClaimFollowUps,
   listClaimsOn,
@@ -994,15 +995,19 @@ export async function suggestIssues(
   const blocked = await blockedRefusal(env.DB, donor);
   if (blocked) return refuse(blocked);
 
-  const [waiting, mine, openPrs] = await Promise.all([
+  const [waiting, mine, openPrs, sessions] = await Promise.all([
     listWaitingIssues(env.DB, now),
     listPersonClaims(env.DB, caller.githubId),
     listOpenPrLinksByProject(env.DB, caller.githubId),
+    listPersonSessions(env.DB, caller.githubId),
   ]);
-  // Left out: the issues already shown, the picks waiting in the session,
-  // and the issues the donor holds, which start_session offers to resume.
+  // Left out: the issues already shown, the picks waiting in this session
+  // and in the donor's other sessions that still have budget, so two
+  // sessions at once split the work, and the issues the donor holds, which
+  // start_session offers to resume.
+  const queued = sessions.filter((other) => !budgetLeft(other, now).spent).flatMap((other) => other.queue);
   const leftOut = new Set(
-    [...input.exclude, ...session.queue, ...mine.filter((claim) => holdsSlot(claim, now)).map((claim) => claim.issue)].map(
+    [...input.exclude, ...queued, ...session.queue, ...mine.filter((claim) => holdsSlot(claim, now)).map((claim) => claim.issue)].map(
       lower,
     ),
   );
@@ -1417,6 +1422,10 @@ export async function claimIssue(
     toolResult('claim_issue', {
       claim: summaryOf(claim, result.issue?.title ?? claim.issue, result.issue?.url || gitHubIssueUrl(claim.issue), origin),
       resumed: result.resumed,
+      // A Pick in the card claimed the issue in this session, then asks the
+      // agent for this call, which gives the same claim back. Only a claim
+      // made since this session started counts as that Pick's.
+      inProgress: result.resumed && !(input.picked === true && claim.claimedAt >= session.startedAt),
       slotsTaken: result.slotsTaken,
       slots: result.slots,
       body: result.issue?.body ?? '',
