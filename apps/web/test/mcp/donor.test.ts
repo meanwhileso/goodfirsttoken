@@ -1254,6 +1254,30 @@ describe('suggest_issues', () => {
     expect([...suggested(result)].sort()).toEqual([queuedSpent, queuedOther].sort());
   });
 
+  test("an abandoned until_limit session stops hiding its queue after the idle timeout, while an active one keeps it hidden", async () => {
+    await project(APP);
+    const [queuedIdle, left] = [await tagged(APP), await tagged(APP)];
+    const first = await donor('priya');
+    const second = await call(first.agent, 'start_session', { agent: 'claude-code', budget: { kind: 'until_limit' } });
+    const claimedFirst = await tagged(APP);
+    await call(first.agent, 'claim_issue', { sessionId: first.sessionId, issue: claimedFirst, queue: [queuedIdle] });
+
+    // Still active: the other session's queue stays hidden from the new one.
+    const before = await call(first.agent, 'suggest_issues', {
+      sessionId: String(second.structuredContent?.sessionId),
+      exclude: [left],
+    });
+    expect(suggested(before)).toEqual([]);
+
+    // Idle past the timeout: the abandoned session no longer hides its picks.
+    vi.setSystemTime(Date.now() + 6 * 60 * 60 * 1000 + 1);
+    const after = await call(first.agent, 'suggest_issues', {
+      sessionId: String(second.structuredContent?.sessionId),
+      exclude: [left],
+    });
+    expect(suggested(after)).toEqual([queuedIdle]);
+  });
+
   test('each suggestion carries its claimants and their agents, how many times it was claimed, and the tough badge after 3 claims that ended without a merged PR', async () => {
     await project(APP);
     const tough = await tagged(APP, ['help wanted'], { title: 'The hard one' });

@@ -2873,7 +2873,11 @@ the donor's tools use the one rule, so they agree.
   other sessions that still have budget, the issues the donor
   holds a slot on, which `start_session` offers to resume, and the projects
   where the donor reached the open-PR cap. An issue two projects keep counts
-  once, for the project a claim would go to.
+  once, for the project a claim would go to. An `until_limit` session's
+  budget is never spent, so its queue counts only while the session is
+  active: a session whose last `suggest_issues` or `claim_issue` call is
+  more than six hours old stops hiding its picks, so an abandoned session
+  cannot hold them forever.
 - Its answer names each project it left out for the open-PR cap that had
   issues waiting, under `atCap`: the project, the donor's open PRs there,
   the cap, and those PRs' links, oldest first. So an empty list says why,

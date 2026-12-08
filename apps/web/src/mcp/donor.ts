@@ -68,6 +68,7 @@ import {
   listWaitingIssues,
   listWakes,
   markEndedOffered,
+  touchSession,
   markFollowUpsShown,
   noteFollowThrough,
   recordWakeRun,
@@ -184,9 +185,14 @@ export async function donorOf(caller: Caller): Promise<Donor & { interests: Inte
 }
 
 /** The caller's session, or a refusal. Someone else's session is as good as none. */
-async function ownSession(caller: Caller, sessionId: string): Promise<SessionRecord | Refusal> {
+async function ownSession(caller: Caller, sessionId: string, now: number): Promise<SessionRecord | Refusal> {
   const session = await getSession(env.DB, sessionId);
-  if (session?.githubId === caller.githubId) return session;
+  if (session?.githubId === caller.githubId) {
+    // Activity, for the queue-idle rule in suggest_issues: an abandoned
+    // until_limit session stops hiding its picks after a bounded time.
+    await touchSession(env.DB, session.id, now);
+    return session;
+  }
   return refusal('not_found', `There is no session ${sessionId} for you. Start one with start_session.`);
 }
 
@@ -945,6 +951,13 @@ function budgetSpent(session: SessionRecord): Refusal {
 
 /** How many suggestions come back at most. */
 const SUGGESTIONS = 3;
+/**
+ * How long an `until_limit` session keeps its queued picks hidden from the
+ * donor's other sessions after its last suggest_issues/claim_issue call.
+ * The budget of such a session is never spent, so without a timeout an
+ * abandoned session would hide its picks forever.
+ */
+export const SESSION_QUEUE_IDLE_MS = 6 * 60 * 60 * 1000;
 /** How many issues one call checks on GitHub at most, so one call's reads stay few. */
 const MAX_CHECKS = 8;
 /** How many projects' code repos one call reads on GitHub at most. */
@@ -988,7 +1001,7 @@ export async function suggestIssues(
   now: number,
   random: () => number = Math.random,
 ): Promise<Answer> {
-  const session = await ownSession(caller, input.sessionId);
+  const session = await ownSession(caller, input.sessionId, now);
   if (isRefusal(session)) return refuse(session);
   if (budgetLeft(session, now).spent) return refuse(budgetSpent(session));
   const donor = await donorOf(caller);
@@ -1004,8 +1017,17 @@ export async function suggestIssues(
   // Left out: the issues already shown, the picks waiting in this session
   // and in the donor's other sessions that still have budget, so two
   // sessions at once split the work, and the issues the donor holds, which
-  // start_session offers to resume.
-  const queued = sessions.filter((other) => !budgetLeft(other, now).spent).flatMap((other) => other.queue);
+  // start_session offers to resume. An until_limit session's budget is never
+  // spent, so its queue counts only while the session is active (see
+  // SESSION_QUEUE_IDLE_MS); once it idles past that, an abandoned session
+  // stops hiding its picks.
+  const queued = sessions
+    .filter((other) => {
+      if (budgetLeft(other, now).spent) return false;
+      if (other.budget.kind !== 'until_limit') return true;
+      return now - (other.lastActiveAt ?? other.startedAt) < SESSION_QUEUE_IDLE_MS;
+    })
+    .flatMap((other) => other.queue);
   const leftOut = new Set(
     [...input.exclude, ...queued, ...session.queue, ...mine.filter((claim) => holdsSlot(claim, now)).map((claim) => claim.issue)].map(
       lower,
@@ -1355,7 +1377,7 @@ export async function claimIssue(
   origin: string,
   now: number,
 ): Promise<Answer> {
-  const session = await ownSession(caller, input.sessionId);
+  const session = await ownSession(caller, input.sessionId, now);
   if (isRefusal(session)) return refuse(session);
   const donor = await donorOf(caller);
   const blocked = await blockedRefusal(env.DB, donor);

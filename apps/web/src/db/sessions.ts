@@ -21,6 +21,7 @@ interface SessionRow {
   started_at: number;
   issues_claimed: number;
   queue: string;
+  last_active_at: number | null;
 }
 
 function toSession(row: SessionRow): SessionRecord {
@@ -34,6 +35,8 @@ function toSession(row: SessionRow): SessionRecord {
       startedAt: row.started_at,
       issuesClaimed: row.issues_claimed,
       queue: fromJson(row.queue),
+      // Rows from before the column exist; their activity reads as their start.
+      lastActiveAt: row.last_active_at ?? row.started_at,
     },
     'session',
   );
@@ -52,10 +55,10 @@ export async function createSession(
   );
   await db
     .prepare(
-      `INSERT INTO donor_sessions (id, github_id, agent, budget, started_at, issues_claimed, queue)
-       VALUES (?, ?, ?, ?, ?, 0, '[]')`,
+      `INSERT INTO donor_sessions (id, github_id, agent, budget, started_at, issues_claimed, queue, last_active_at)
+       VALUES (?, ?, ?, ?, ?, 0, '[]', ?)`,
     )
-    .bind(record.id, record.githubId, record.agent, JSON.stringify(record.budget), record.startedAt)
+    .bind(record.id, record.githubId, record.agent, JSON.stringify(record.budget), record.startedAt, record.startedAt)
     .run();
   return record;
 }
@@ -146,4 +149,10 @@ export async function editSessionQueue(
     if (updated !== null) return toSession(updated);
   }
   throw new Error(`The queue of session ${sessionId} kept changing while it was edited.`);
+}
+
+/** Marks the session active at `now`, for the queue-idle rule in suggest_issues. */
+export async function touchSession(db: D1Database, sessionId: string, now: number): Promise<void> {
+  const key = mustParse(id, sessionId, 'sessionId');
+  await db.prepare('UPDATE donor_sessions SET last_active_at = ? WHERE id = ?').bind(checkTime(now), key).run();
 }

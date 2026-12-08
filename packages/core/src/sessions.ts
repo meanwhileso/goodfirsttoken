@@ -34,6 +34,12 @@ export const sessionRecordSchema = z.object({
   issuesClaimed: count,
   /** The donor's picks not claimed yet, in order. */
   queue: queueSchema,
+  /**
+   * When the session last answered a donor's tool call (suggest_issues or
+   * claim_issue). Starts at `startedAt`; used to stop an abandoned
+   * `until_limit` session's queue from hiding picks forever.
+   */
+  lastActiveAt: epochMs.optional(),
 });
 export type SessionRecord = z.infer<typeof sessionRecordSchema>;
 
