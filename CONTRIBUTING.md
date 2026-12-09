@@ -50,6 +50,17 @@ http://localhost:5173/sign-in as any sample person. How the pieces fit is in
   `docs/architecture.md` says.
 - Write commit messages in the imperative, and say why as well as what.
 
+### Checks on your first fork pull request
+
+If you are a first-time contributor opening a pull request from a fork,
+expect a maintainer to approve the Actions workflows before they run.
+The required checks on `main` are `test` and `leaks`. A missing check
+while approval is pending means the workflow has yet to run.
+
+Maintainers can check the fork pull request step in the
+[maintainer steps](ROADMAP.md#maintainer-steps) and use GitHub's guide to
+[approving workflow runs from forks](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks).
+
 ## Changing a skill or a plugin
 
 Edit the skill in `skill-src/<name>.md`, its shared parts in
