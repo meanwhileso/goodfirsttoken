@@ -658,11 +658,13 @@ export function meMarkdown(origin: string, page: MePage): string {
           page.working === null
             ? "Your claims can't be read right now. Try again in a moment."
             : list(
-                page.working.map(
-                  (claim) => `${link(claim.issue, claim.liveUrl)}: ${text(claim.title)}, ${claim.state === 'paused' ? 'paused' : 'working'}. Claim ${code(claim.claimId)}.`,
-                ),
+                page.working.map((claim) => {
+                  const state = !claim.resumable ? 'release only' : claim.state === 'paused' ? 'paused' : 'working';
+                  const reason = claim.reason === null ? '' : ` ${text(claim.reason)}`;
+                  return `${link(claim.issue, claim.liveUrl)}: ${text(claim.title)}, ${state}.${reason} Claim ${code(claim.claimId)}.`;
+                }),
               ),
-          page.working !== null && `To give up a claim, call ${code('release_claim')} with its claim ID and a short public reason, or use Release on ${link('this page', `${origin}/me`)}.`,
+          page.working !== null && `To give up a claim, call ${code('release_claim')} with its claim ID and a short reason, or use Release on ${link('this page', `${origin}/me`)}. The reason may appear in the public feed.`,
         ]),
     ...(page.projects !== null && page.projects.length === 0
       ? []

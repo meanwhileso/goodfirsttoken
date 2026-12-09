@@ -301,7 +301,7 @@ type WorkingClaims = ToolOutput<'my_work'>['working'];
 
 function ClaimItem({ claim }: { claim: WorkingClaims[number] }) {
   const reasonId = useId();
-  const paused = claim.state === 'paused';
+  const state = !claim.resumable ? 'release only' : claim.state === 'paused' ? 'paused' : 'working';
   return (
     <li className="claim-item">
       <div className="queue-item__head">
@@ -309,8 +309,9 @@ function ClaimItem({ claim }: { claim: WorkingClaims[number] }) {
           <span className="queue-item__title">{claim.title}</span>{' '}
           <a className="mono small" href={claim.liveUrl}>{claim.issue}</a>
         </span>
-        <Chip variant={paused ? undefined : 'live'}>{paused ? 'paused' : 'working'}</Chip>
+        <Chip variant={state === 'working' ? 'live' : undefined}>{state}</Chip>
       </div>
+      {claim.reason !== null && <p className="queue-item__warning">{claim.reason}</p>}
       <details className="account__edit">
         <summary className="mono small" aria-label={`Release claim on ${claim.issue}`}>Release</summary>
         <form method="post" action={ME_PATH} className="account__form">
@@ -319,7 +320,7 @@ function ClaimItem({ claim }: { claim: WorkingClaims[number] }) {
           <div className="account-field">
             <label htmlFor={reasonId}>Reason</label>
             <input id={reasonId} name="reason" className="account-input" required maxLength={MAX_RELEASE_REASON} aria-describedby={`${reasonId}-note`} />
-            <p id={`${reasonId}-note`} className="small muted">Your reason appears on the issue&apos;s live page.</p>
+            <p id={`${reasonId}-note`} className="small muted">Your reason may appear in the public feed.</p>
           </div>
           <div className="cluster">
             <Button type="submit" variant="danger" size="sm">Release claim</Button>

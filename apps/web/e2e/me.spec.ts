@@ -227,7 +227,7 @@ test('the donor sees a working claim and a paused claim on /me and can release e
 
   await waiting.getByText('Release', { exact: true }).click();
   await expect(waiting.getByLabel('Reason')).toBeVisible();
-  await expect(waiting.getByText("Your reason appears on the issue's live page.")).toBeVisible();
+  await expect(waiting.getByText('Your reason may appear in the public feed.')).toBeVisible();
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.evaluate(() => document.fonts.ready);
   for (const width of WIDTHS) {

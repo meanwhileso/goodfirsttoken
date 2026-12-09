@@ -124,7 +124,7 @@ async function readQueue(caller: Caller, origin: string, now: number): Promise<Q
 /** The person's claims in progress, as my_work lists them. */
 async function readWorking(person: number, origin: string, now: number): Promise<MePage['working']> {
   try {
-    return await workingClaims(person, origin, now);
+    return await workingClaims(person, origin, now, 'person');
   } catch (error) {
     console.error(`Claims on /me weren't read: ${failureReason(error)}`);
     return null;

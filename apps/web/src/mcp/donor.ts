@@ -522,17 +522,24 @@ export async function setInterests(caller: Caller, input: ToolInput<'set_interes
 }
 
 /** The donor's work in progress, as my_work and /me list it. */
-export async function workingClaims(person: number, origin: string, now: number): Promise<ToolOutput<'my_work'>['working']> {
+export async function workingClaims(
+  person: number,
+  origin: string,
+  now: number,
+  audience: 'agent' | 'person',
+): Promise<ToolOutput<'my_work'>['working']> {
   const claims = await unfinishedClaims(person, now);
   const [stopped, delisted] = await Promise.all([stoppedProjects(claims), delistedAmong(claims)]);
   return Promise.all(
     claims.map(async (claim) => {
       const gone = delisted.get(lower(claim.project));
-      const reason = stopped.has(lower(claim.project))
-        ? `${claim.project} is on the do-not-list, since its maintainers asked Good First Token to stop. Release the claim with release_claim.`
-        : gone === undefined
-          ? null
-          : `${gone} So the claim can't go on. Release it with release_claim.`;
+      const removed = stopped.has(lower(claim.project));
+      let reason = removed
+        ? `${claim.project} is on the do-not-list, since its maintainers asked Good First Token to stop.`
+        : gone ?? null;
+      if (audience === 'agent' && reason !== null) {
+        reason += removed ? ' Release the claim with release_claim.' : " So the claim can't go on. Release it with release_claim.";
+      }
       // A delisted project's claim goes by its issue alone, with no cached title.
       const summary =
         gone === undefined ? await summaryFor(claim, origin) : summaryOf(claim, claim.issue, gitHubIssueUrl(claim.issue), origin);
@@ -564,7 +571,7 @@ export async function myWork(caller: Caller, input: ToolInput<'my_work'>, origin
   // The login as the donor's last sign-in or session recorded it, so a run
   // reads GitHub no more than before. A run checks it against gh api user.
   const { login } = await donorOf(caller);
-  const working = await workingClaims(caller.githubId, origin, now);
+  const working = await workingClaims(caller.githubId, origin, now, 'agent');
   const followUps = await followUpsFor(caller.githubId);
   const modes = await followModesOf(caller.githubId);
   const readInPart = await listReadInPart(env.DB, caller.githubId);
