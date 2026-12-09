@@ -180,7 +180,7 @@ describe('what the call sends', () => {
       redirect: 'manual',
       headers: { authorization: `Bearer ${KEY}`, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
       body: JSON.stringify({ text: `Wake ID: ${wakeId}` }),
-      signal: expect.any(AbortSignal),
+      signal: expect.any(AbortSignal) as unknown,
     });
   });
 
@@ -199,8 +199,8 @@ describe('what the call sends', () => {
         method: 'POST',
         redirect: 'manual',
         headers: { authorization: `Bearer ${KEY}`, 'content-type': 'application/json' },
-        body: expect.any(String),
-        signal: expect.any(AbortSignal),
+        body: expect.any(String) as unknown,
+        signal: expect.any(AbortSignal) as unknown,
       });
     }
   });
