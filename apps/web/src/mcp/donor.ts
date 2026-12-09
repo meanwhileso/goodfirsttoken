@@ -1,5 +1,6 @@
 import {
   budgetLeft,
+  SESSION_IDLE_MS,
   claimDeadlines,
   foldIssueTitle,
   followThroughOf,
@@ -69,6 +70,7 @@ import {
   listWakes,
   markEndedOffered,
   markFollowUpsShown,
+  markSessionActive,
   noteFollowThrough,
   recordWakeRun,
   renewLease,
@@ -990,6 +992,7 @@ export async function suggestIssues(
 ): Promise<Answer> {
   const session = await ownSession(caller, input.sessionId);
   if (isRefusal(session)) return refuse(session);
+  await markSessionActive(env.DB, session.id, now);
   if (budgetLeft(session, now).spent) return refuse(budgetSpent(session));
   const donor = await donorOf(caller);
   const blocked = await blockedRefusal(env.DB, donor);
@@ -1004,8 +1007,15 @@ export async function suggestIssues(
   // Left out: the issues already shown, the picks waiting in this session
   // and in the donor's other sessions that still have budget, so two
   // sessions at once split the work, and the issues the donor holds, which
-  // start_session offers to resume.
-  const queued = sessions.filter((other) => !budgetLeft(other, now).spent).flatMap((other) => other.queue);
+  // start_session offers to resume. An until_limit session's picks count
+  // only while it was active in the last day, so one the donor abandoned
+  // stops hiding them.
+  const queued = sessions
+    .filter((other) => {
+      if (budgetLeft(other, now).spent) return false;
+      return other.budget.kind !== 'until_limit' || now - other.activeAt < SESSION_IDLE_MS;
+    })
+    .flatMap((other) => other.queue);
   const leftOut = new Set(
     [...input.exclude, ...queued, ...session.queue, ...mine.filter((claim) => holdsSlot(claim, now)).map((claim) => claim.issue)].map(
       lower,
@@ -1357,6 +1367,7 @@ export async function claimIssue(
 ): Promise<Answer> {
   const session = await ownSession(caller, input.sessionId);
   if (isRefusal(session)) return refuse(session);
+  await markSessionActive(env.DB, session.id, now);
   const donor = await donorOf(caller);
   const blocked = await blockedRefusal(env.DB, donor);
   if (blocked) return refuse(blocked);
