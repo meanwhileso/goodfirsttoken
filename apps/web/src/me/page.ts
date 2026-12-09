@@ -23,7 +23,7 @@ import { siteOrigin } from '../auth/settings';
 import { getBlock, getPerson, getWake, listLiveRequests, listWakes, removeTrigger, saveTrigger, setInterests, turnTriggerOn, withdrawOwnRequest } from '../db';
 import { GitHubError } from '../github';
 import { endLapsedConnections, listConnections, type Connection } from '../mcp/connections';
-import { setFollowThroughAs } from '../mcp/donor';
+import { isRefusal, releaseClaimAs, setFollowThroughAs, workingClaims } from '../mcp/donor';
 import { openPrAs, readyToOpen, type Opened, type ReviewItem } from '../mcp/submit';
 import { liveRequests, type RequestStanding } from '../requests/request';
 import { sealTriggerKey } from '../sync/triggers';
@@ -39,8 +39,9 @@ import { followRefusalText, openPrRefusalText } from './refusals';
 // can each be called on their own, and each acts as that person alone. The
 // review queue and Open PR are my_work's and open_pr's own, from
 // src/mcp/submit.ts, run with the GitHub token from the person's sign-in on
-// the site. The interests are set_interests' own schema and save. The
-// follow-through forms are set_follow_through's own schema and rules, from
+// the site. Claims in progress and Release share my_work's reader and
+// release_claim's action in src/mcp/donor.ts. Interests use set_interests'
+// schema and save. The follow-through forms are set_follow_through's own schema and rules, from
 // src/mcp/donor.ts. The trigger forms save, remove, and turn on a wake's
 // trigger, which no tool does, since its key goes from the harness to this
 // page and never through the agent. No page shows the key again.
@@ -73,6 +74,8 @@ export interface MePage {
   follow: FollowThroughShown | null;
   agents: Connection[];
   queue: Queue;
+  /** Their claims in progress, or null when the claims couldn't be read. */
+  working: ToolOutput<'my_work'>['working'] | null;
   /** The projects they registered, newest first, or null when the database couldn't answer. */
   projects: OwnProject[] | null;
   /** Their live requests for a repo, or null when the database couldn't answer. */
@@ -118,6 +121,16 @@ async function readQueue(caller: Caller, origin: string, now: number): Promise<Q
   }
 }
 
+/** The person's claims in progress, as my_work lists them. */
+async function readWorking(person: number, origin: string, now: number): Promise<MePage['working']> {
+  try {
+    return await workingClaims(person, origin, now);
+  } catch (error) {
+    console.error(`Claims on /me weren't read: ${failureReason(error)}`);
+    return null;
+  }
+}
+
 /** The person's follow-through, or null when it couldn't be read. */
 async function readFollow(person: number, now: number): Promise<FollowThroughShown | null> {
   try {
@@ -150,10 +163,9 @@ async function readRequests(person: number, origin: string): Promise<RequestsSho
 }
 
 /**
- * What /me shows the signed-in person: their connected agents, their review
- * queue, their open PRs and how each is followed, and their interests. Anyone else is sent to sign in, with nothing
- * read. Each part is read on its own, so a queue GitHub can't answer for
- * still leaves Disconnect on the page.
+ * Loads the signed-in person's page. Anyone else goes to sign in, with
+ * nothing read. Each part is read on its own, so a queue GitHub can't
+ * answer for still leaves Disconnect on the page.
  */
 export async function loadMePage(
   request: Request,
@@ -163,16 +175,17 @@ export async function loadMePage(
   if (!signedIn) return { result: { state: 'signed_out' }, setCookies };
   const origin = siteOrigin(request);
   const now = Date.now();
-  const [agents, queue, projects, requests, person, follow, notice] = await Promise.all([
+  const [agents, queue, working, projects, requests, person, follow, notice] = await Promise.all([
     readAgents(origin, signedIn.githubId, now),
     readQueue(siteCaller(signedIn, origin), origin, now),
+    readWorking(signedIn.githubId, origin, now),
     readProjects(signedIn.githubId, origin),
     readRequests(signedIn.githubId, origin),
     getPerson(env.DB, signedIn.githubId),
     readFollow(signedIn.githubId, now),
     verifiedNotice(noticePurpose(signedIn), params),
   ]);
-  const page = { now, login: signedIn.login, agents, queue, projects, requests, follow, interests: person?.interests ?? null, notice };
+  const page = { now, login: signedIn.login, agents, queue, working, projects, requests, follow, interests: person?.interests ?? null, notice };
   return { result: { state: 'ready', page }, setCookies };
 }
 
@@ -263,6 +276,20 @@ async function interestsForm(caller: Caller, form: FormData): Promise<string> {
 function field(form: FormData, name: string): string | undefined {
   const value = form.get(name);
   return typeof value === 'string' ? value : undefined;
+}
+
+/** Gives up the person's claim by release_claim's schema and rules. */
+async function releaseForm(caller: Caller, form: FormData): Promise<string> {
+  const input = validate(tools.release_claim.input, { claimId: field(form, 'claim'), reason: field(form, 'reason') });
+  if (!input.ok) return `Nothing changed. ${problemsText(input.problems)}`;
+  try {
+    const released = await releaseClaimAs(caller, input.value);
+    if (isRefusal(released)) return `Nothing changed. ${released.message}`;
+    return `Released your claim on ${released.issue}.`;
+  } catch (error) {
+    if (error instanceof PermissionRefused) return `Nothing changed. ${error.message}`;
+    throw error;
+  }
 }
 
 /** The PR a claim has, by its number, in what set_follow_through gave back, or the claim's ID. */
@@ -383,6 +410,7 @@ async function withdrawForm(caller: Caller, form: FormData, now: number): Promis
 async function runForm(caller: Caller, form: FormData, now: number, origin: string): Promise<string> {
   const action = form.get('action');
   if (action === 'open_pr') return openPrForm(caller, form, now);
+  if (action === 'release_claim') return releaseForm(caller, form);
   if (action === 'interests') return interestsForm(caller, form);
   if (action === 'withdraw_request') return withdrawForm(caller, form, now);
   if (typeof action === 'string' && FOLLOW_ACTIONS.has(action)) return followForm(caller, form, now, origin);

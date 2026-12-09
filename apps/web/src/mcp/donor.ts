@@ -521,6 +521,26 @@ export async function setInterests(caller: Caller, input: ToolInput<'set_interes
   return answer(toolResult('set_interests', { interests: person.interests ?? input }));
 }
 
+/** The donor's work in progress, as my_work and /me list it. */
+export async function workingClaims(person: number, origin: string, now: number): Promise<ToolOutput<'my_work'>['working']> {
+  const claims = await unfinishedClaims(person, now);
+  const [stopped, delisted] = await Promise.all([stoppedProjects(claims), delistedAmong(claims)]);
+  return Promise.all(
+    claims.map(async (claim) => {
+      const gone = delisted.get(lower(claim.project));
+      const reason = stopped.has(lower(claim.project))
+        ? `${claim.project} is on the do-not-list, since its maintainers asked Good First Token to stop. Release the claim with release_claim.`
+        : gone === undefined
+          ? null
+          : `${gone} So the claim can't go on. Release it with release_claim.`;
+      // A delisted project's claim goes by its issue alone, with no cached title.
+      const summary =
+        gone === undefined ? await summaryFor(claim, origin) : summaryOf(claim, claim.issue, gitHubIssueUrl(claim.issue), origin);
+      return { ...summary, resumable: reason === null, reason };
+    }),
+  );
+}
+
 /**
  * my_work. A call with a wake's ID gives the wake the follow-ups it lists
  * that the wake wasn't given, on PRs the donor still follows, and records
@@ -544,24 +564,7 @@ export async function myWork(caller: Caller, input: ToolInput<'my_work'>, origin
   // The login as the donor's last sign-in or session recorded it, so a run
   // reads GitHub no more than before. A run checks it against gh api user.
   const { login } = await donorOf(caller);
-  // Every unfinished claim is the donor's own record, so each is listed, and
-  // one on a project on the do-not-list says to release it.
-  const claims = await unfinishedClaims(caller.githubId, now);
-  const [stopped, delisted] = await Promise.all([stoppedProjects(claims), delistedAmong(claims)]);
-  const working = await Promise.all(
-    claims.map(async (claim) => {
-      const gone = delisted.get(lower(claim.project));
-      const reason = stopped.has(lower(claim.project))
-        ? `${claim.project} is on the do-not-list, since its maintainers asked Good First Token to stop. Release the claim with release_claim.`
-        : gone === undefined
-          ? null
-          : `${gone} So the claim can't go on. Release it with release_claim.`;
-      // A delisted project's claim goes by its issue alone, with no cached title.
-      const summary =
-        gone === undefined ? await summaryFor(claim, origin) : summaryOf(claim, claim.issue, gitHubIssueUrl(claim.issue), origin);
-      return { ...summary, resumable: reason === null, reason };
-    }),
-  );
+  const working = await workingClaims(caller.githubId, origin, now);
   const followUps = await followUpsFor(caller.githubId);
   const modes = await followModesOf(caller.githubId);
   const readInPart = await listReadInPart(env.DB, caller.githubId);
@@ -916,16 +919,22 @@ export async function postUpdate(caller: Caller, input: ToolInput<'post_update'>
   return answer(toolResult('post_update', result));
 }
 
-export async function releaseClaim(caller: Caller, input: ToolInput<'release_claim'>): Promise<Answer> {
+/** Gives up the caller's claim from the release_claim tool or /me. */
+export async function releaseClaimAs(caller: Caller, input: ToolInput<'release_claim'>): Promise<ToolOutput<'release_claim'> | Refusal> {
   const claim = await ownClaim(caller, input.claimId);
-  if (isRefusal(claim)) return refuse(claim);
+  if (isRefusal(claim)) return claim;
   const result = await issueRoom(env.ISSUE_ROOM, claim.issue).release({
     claimId: claim.id,
     githubId: caller.githubId,
     reason: input.reason,
   });
-  if (!result.ok) return refuse(result.refusal);
-  return answer(toolResult('release_claim', { claimId: claim.id, issue: claim.issue, state: result.claim.state }));
+  if (!result.ok) return result.refusal;
+  return { claimId: claim.id, issue: claim.issue, state: result.claim.state };
+}
+
+export async function releaseClaim(caller: Caller, input: ToolInput<'release_claim'>): Promise<Answer> {
+  const released = await releaseClaimAs(caller, input);
+  return isRefusal(released) ? refuse(released) : answer(toolResult('release_claim', released));
 }
 
 /** The refusal for a session whose budget is spent. A budget until the limit is never spent. */
