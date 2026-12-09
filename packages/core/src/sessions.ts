@@ -75,10 +75,9 @@ export function budgetLeft(
 }
 
 /**
- * How long an until_limit session's queue keeps its picks out of the
- * donor's other sessions after it last called suggest_issues or
- * claim_issue. A session with an issues or time budget keeps its picks out
- * while it has budget, however long it idles.
+ * How long a session with an issues or until_limit budget hides its queued
+ * picks from the donor's other sessions after it starts or last calls
+ * suggest_issues or claim_issue. A time budget hides picks until it runs out.
  */
 export const SESSION_IDLE_MS = 24 * 60 * 60 * 1000;
 
