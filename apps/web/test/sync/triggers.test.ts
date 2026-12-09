@@ -174,12 +174,14 @@ describe('what the call sends', () => {
     expect(calls).toHaveLength(1);
     const [only] = calls;
     expect(only?.url).toBe(CLOUD_URL);
-    expect(only?.init.method).toBe('POST');
-    expect(only?.init.redirect).toBe('manual');
-    expect(only?.init.headers).toEqual({ authorization: `Bearer ${KEY}`, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' });
-    expect(JSON.parse(bodyOf(only))).toEqual({ text: `Wake ID: ${wakeId}` });
-    const sent = JSON.stringify(only?.init);
-    for (const never of [repo, 'pull/57', priya.login, maintainer.login, REVIEW_TEXT, 'c_1', 'r1']) expect(sent).not.toContain(never);
+    // Compare the wire body and every fetch option so a wake ID can contain any fixture substring.
+    expect(only?.init).toEqual({
+      method: 'POST',
+      redirect: 'manual',
+      headers: { authorization: `Bearer ${KEY}`, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({ text: `Wake ID: ${wakeId}` }),
+      signal: expect.any(AbortSignal),
+    });
   });
 
   test("Grok Bot's and Cursor Automations' webhooks take the wake's ID as JSON", async () => {
@@ -192,10 +194,15 @@ describe('what the call sends', () => {
 
     expect(calls.map((c) => c.url)).toEqual([CURSOR_URL, CURSOR_URL]);
     expect(calls.map(bodyOf).sort()).toEqual([JSON.stringify({ wakeId: grok }), JSON.stringify({ wakeId: cursor })].sort());
-    expect(calls.map((c) => c.init.headers)).toEqual([
-      { authorization: `Bearer ${KEY}`, 'content-type': 'application/json' },
-      { authorization: `Bearer ${KEY}`, 'content-type': 'application/json' },
-    ]);
+    for (const { init } of calls) {
+      expect(init).toEqual({
+        method: 'POST',
+        redirect: 'manual',
+        headers: { authorization: `Bearer ${KEY}`, 'content-type': 'application/json' },
+        body: expect.any(String),
+        signal: expect.any(AbortSignal),
+      });
+    }
   });
 
   test("the key is stored sealed with AUTH_SECRET, and opens to the key the donor pasted", async () => {
