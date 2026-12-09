@@ -53,13 +53,17 @@ http://localhost:5173/sign-in as any sample person. How the pieces fit is in
 ### Checks on your first fork pull request
 
 If you are a first-time contributor opening a pull request from a fork,
-expect a maintainer to approve the Actions workflows before they run.
-The required checks on `main` are `test` and `leaks`. A missing check
-while approval is pending means the workflow has yet to run.
+expect a wait for a maintainer to approve the Actions workflows before
+they run. The required checks on `main` are `test` and `leaks`. Until a
+maintainer approves, those checks are missing because the workflows have
+not started. This is not a failed build on your side. Pushing again does
+not start them.
 
-Maintainers can check the fork pull request step in the
-[maintainer steps](ROADMAP.md#maintainer-steps) and use GitHub's guide to
-[approving workflow runs from forks](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks).
+A maintainer approves the runs after looking over the changes.
+[GitHub's guide to approving workflow runs from forks](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks)
+shows how that works. The fork check in the
+[maintainer steps](ROADMAP.md#maintainer-steps) describes how maintainers
+verify that checks run on a fork pull request.
 
 ## Changing a skill or a plugin
 
