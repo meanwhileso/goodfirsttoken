@@ -1007,13 +1007,13 @@ export async function suggestIssues(
   // Left out: the issues already shown, the picks waiting in this session
   // and in the donor's other sessions that still have budget, so two
   // sessions at once split the work, and the issues the donor holds, which
-  // start_session offers to resume. An until_limit session's picks count
-  // only while it was active in the last day, so one the donor abandoned
-  // stops hiding them.
+  // start_session offers to resume. A session with an issues or until_limit
+  // budget hides its picks from other sessions while it was active in the
+  // last day.
   const queued = sessions
     .filter((other) => {
       if (budgetLeft(other, now).spent) return false;
-      return other.budget.kind !== 'until_limit' || now - other.activeAt < SESSION_IDLE_MS;
+      return other.budget.kind === 'time' || now - other.activeAt < SESSION_IDLE_MS;
     })
     .flatMap((other) => other.queue);
   const leftOut = new Set(
