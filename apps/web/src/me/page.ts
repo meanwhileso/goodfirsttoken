@@ -20,7 +20,21 @@ import type { NoticeParams } from '../auth/notice-params';
 import { PermissionRefused, type Caller } from '../auth/permissions';
 import { readSignedIn, siteCaller, type SignedIn } from '../auth/session';
 import { siteOrigin } from '../auth/settings';
-import { getBlock, getPerson, getWake, listLiveRequests, listWakes, removeTrigger, saveTrigger, setInterests, turnTriggerOn, withdrawOwnRequest } from '../db';
+import {
+  delistedProjects,
+  doNotListedProjects,
+  getBlock,
+  getClaim,
+  getPerson,
+  getWake,
+  listLiveRequests,
+  listWakes,
+  removeTrigger,
+  saveTrigger,
+  setInterests,
+  turnTriggerOn,
+  withdrawOwnRequest,
+} from '../db';
 import { GitHubError } from '../github';
 import { endLapsedConnections, listConnections, type Connection } from '../mcp/connections';
 import { setFollowThroughAs } from '../mcp/donor';
@@ -193,9 +207,24 @@ function problemsText(problems: readonly FieldProblem[]): string {
   return `${describeProblems(problems).split('\n').join('. ')}.`;
 }
 
+/** Whether `claimId` belongs to a project on the do-not-list or delisted by the sync. */
+async function isProjectStopped(claimId: string): Promise<boolean> {
+  const claim = await getClaim(env.DB, claimId);
+  if (claim === null) return false;
+  const [doNotListed, delisted] = await Promise.all([
+    doNotListedProjects(env.DB, [claim.project]),
+    delistedProjects(env.DB, [claim.project]),
+  ]);
+  return doNotListed.size > 0 || delisted.size > 0;
+}
+
 /** A refusal in the page's words, from src/me/refusals.ts, or as the tool says it for a code open_pr doesn't list. */
-function refusalText(refusal: Refusal): string {
-  return openPrRefusalText(refusal) ?? refusal.message;
+async function refusalText(refusal: Refusal, claimId: string): Promise<string> {
+  const projectStopped =
+    refusal.code === 'claim_released' || refusal.code === 'claim_expired'
+      ? await isProjectStopped(claimId)
+      : false;
+  return openPrRefusalText(refusal, { projectStopped }) ?? refusal.message;
 }
 
 function openedText(opened: Extract<Opened, { ok: true }>['value']): string {
@@ -234,7 +263,7 @@ async function openPrForm(caller: Caller, form: FormData, now: number): Promise<
     console.error(`Open PR on /me didn't reach GitHub: ${failureReason(error)}`);
     return "No PR opened. GitHub didn't answer. Try again in a minute.";
   }
-  return opened.ok ? openedText(opened.value) : `No PR opened. ${refusalText(opened.refusal)}`;
+  return opened.ok ? openedText(opened.value) : `No PR opened. ${await refusalText(opened.refusal, input.value.claimId)}`;
 }
 
 /** A list typed with commas between its items. */

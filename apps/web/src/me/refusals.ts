@@ -25,8 +25,27 @@ const openPrRefusalWords: Partial<Record<RefusalCode, string>> = {
     "The claim's branch changed or is gone since your agent submitted it, so the work wasn't cleared. Ask your agent to push the branch and submit it again, then read the new diff and open the PR.",
 };
 
+const stoppedClaimRefusalWords: Partial<Record<RefusalCode, string>> = {
+  claim_released:
+    "The claim was released, so this work can't open as a PR. The project no longer takes work through Good First Token. Pick another issue.",
+  claim_expired:
+    'The claim expired before its PR opened. The project no longer takes work through Good First Token. Pick another issue.',
+};
+
+export interface OpenPrRefusalOptions {
+  /** True when the project is on the do-not-list or delisted, so claiming the issue again isn't possible. */
+  projectStopped?: boolean;
+}
+
 /** The page's words for an Open PR refusal, or undefined for a code open_pr doesn't list. */
-export function openPrRefusalText(refusal: { code: RefusalCode }): string | undefined {
+export function openPrRefusalText(
+  refusal: { code: RefusalCode },
+  options?: OpenPrRefusalOptions,
+): string | undefined {
+  if (options?.projectStopped) {
+    const words = stoppedClaimRefusalWords[refusal.code];
+    if (words !== undefined) return words;
+  }
   return openPrRefusalWords[refusal.code];
 }
 

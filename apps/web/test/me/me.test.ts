@@ -1,10 +1,10 @@
-import { REVIEW_WINDOW_MS, tools, type ProjectSettingsInput } from '@goodfirsttoken/core';
+import { delistedReason, REVIEW_WINDOW_MS, tools, type ProjectSettingsInput } from '@goodfirsttoken/core';
 import type { FakeState, GitHubFake } from '@goodfirsttoken/github-fake';
 import { symmetricDecrypt } from 'better-auth/crypto';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { signNotice } from '../../src/auth/notice';
-import { createProject, getPerson, getSubmission, saveIssues, savePerson, setProjectStatus } from '../../src/db';
+import { addToDoNotList, createProject, getPerson, getSubmission, saveIssues, savePerson, setDelisted, setProjectStatus } from '../../src/db';
 import { loadMePage } from '../../src/me/page';
 import { openPrRefusalText } from '../../src/me/refusals';
 import { issueRoom } from '../../src/rooms/issue-room';
@@ -413,6 +413,34 @@ describe('Open PR on /me', () => {
     expect(await clearance(claimId)).toBeNull();
   });
 
+  test.each([
+    {
+      kind: 'do-not-listed',
+      stop: () => addToDoNotList(env.DB, { repo: APP, reason: null, addedBy: maintainer.githubId }, Date.now()),
+    },
+    {
+      kind: 'delisted',
+      stop: () => setDelisted(env.DB, APP, delistedReason(APP, 'archived'), Date.now()),
+    },
+  ])('a released claim on a $kind project is refused without suggesting claiming again', async ({ stop }) => {
+    await project({ tags: ['help wanted'], prMode: 'reviewed' });
+    const issue = await tagged();
+    const priya = await agentOf('priya');
+    const claimId = await submitted(priya, issue);
+    const browser = await site('priya');
+    await stop();
+    await tool(priya, 'release_claim', { claimId, reason: 'Project stopped' });
+
+    const answer = await back(browser, await browser.post('/me', openPr(claimId)));
+
+    expect(shown(answer)).toContain(
+      'No PR opened. The claim was released, so this work can&#x27;t open as a PR. The project no longer takes work through Good First Token. Pick another issue.',
+    );
+    expect(shown(answer)).not.toContain('claim the issue again');
+    expect(shown(answer)).not.toContain('release_claim');
+    expect(await clearance(claimId)).toBeNull();
+  });
+
   test('work in a project paused since the page loaded is refused with what the person can do, and clears nothing', async () => {
     await project({ tags: ['help wanted'], prMode: 'reviewed' });
     const issue = await tagged();
@@ -434,10 +462,14 @@ describe('Open PR on /me', () => {
     expect(codes.length).toBeGreaterThan(0);
     const toolNames = Object.keys(tools);
     for (const code of codes) {
-      const words = openPrRefusalText({ code });
-      expect(words, `no words on /me for ${code}`).toMatch(/\S/);
-      for (const name of toolNames) expect(words, `the words for ${code} name ${name}`).not.toContain(name);
+      for (const projectStopped of [false, true]) {
+        const words = openPrRefusalText({ code }, { projectStopped });
+        expect(words, `no words on /me for ${code}`).toMatch(/\S/);
+        for (const name of toolNames) expect(words, `the words for ${code} name ${name}`).not.toContain(name);
+      }
     }
+    expect(openPrRefusalText({ code: 'claim_released' }, { projectStopped: true })).not.toContain('claim the issue again');
+    expect(openPrRefusalText({ code: 'claim_expired' }, { projectStopped: true })).not.toContain('claim the issue again');
   });
 });
 
