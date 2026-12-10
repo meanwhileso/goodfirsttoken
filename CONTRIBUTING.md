@@ -56,8 +56,7 @@ If you are a first-time contributor opening a pull request from a fork,
 expect a wait for a maintainer to approve the Actions workflows before
 they run. The required checks on `main` are `test` and `leaks`. Until a
 maintainer approves, those checks are missing because the workflows have
-not started. This is not a failed build on your side. Pushing again does
-not start them.
+not started. Pushing again does not start them.
 
 A maintainer approves the runs after looking over the changes.
 [GitHub's guide to approving workflow runs from forks](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks)
