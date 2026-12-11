@@ -1,10 +1,10 @@
-import { REVIEW_WINDOW_MS, tools, type ProjectSettingsInput } from '@goodfirsttoken/core';
+import { delistedReason, MAX_RELEASE_REASON, REVIEW_WINDOW_MS, tools, type ProjectSettingsInput } from '@goodfirsttoken/core';
 import type { FakeState, GitHubFake } from '@goodfirsttoken/github-fake';
 import { symmetricDecrypt } from 'better-auth/crypto';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { signNotice } from '../../src/auth/notice';
-import { createProject, getPerson, getSubmission, saveIssues, savePerson, setProjectStatus } from '../../src/db';
+import { addToDoNotList, createProject, getPerson, getSubmission, saveIssues, savePerson, setDelisted, setProjectStatus } from '../../src/db';
 import { loadMePage } from '../../src/me/page';
 import { openPrRefusalText } from '../../src/me/refusals';
 import { issueRoom } from '../../src/rooms/issue-room';
@@ -189,6 +189,129 @@ async function stateOf(issue: string, claimId: string) {
 }
 
 const openPr = (claim: string, extra: Record<string, string> = {}) => ({ action: 'open_pr', claim, ...extra });
+
+const release = (claim: string, reason: string) => ({ action: 'release_claim', claim, reason });
+
+async function claimOn(donor: Donor, issue: string): Promise<string> {
+  const result = await tool(donor, 'claim_issue', { sessionId: donor.sessionId, issue });
+  return (result.structuredContent as { claim: { claimId: string } }).claim.claimId;
+}
+
+describe('claims in progress on /me', () => {
+  test("lists only the signed-in person's active and paused claims, as my_work does", async () => {
+    await project({ tags: ['help wanted'], prMode: 'reviewed' });
+    const [stale, fresh, other] = [await tagged('Old rewrite'), await tagged('New rewrite'), await tagged("Someone else's rewrite")];
+    const priya = await agentOf('priya');
+    const kenji = await agentOf('kenji');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() - 31 * 60_000);
+    const paused = await claimOn(priya, stale).finally(() => vi.useRealTimers());
+    const active = await claimOn(priya, fresh);
+    const others = await claimOn(kenji, other);
+    const working = (await tool(priya, 'my_work', {})).structuredContent?.working;
+    expect(working).toMatchObject([{ claimId: paused, state: 'paused' }, { claimId: active, state: 'active' }]);
+
+    const browser = await site('priya');
+    const html = await (await browser.fetch('/me')).text();
+    expect(html).toContain(`name="claim" value="${paused}"`);
+    expect(html).toContain(`name="claim" value="${active}"`);
+    expect(html).not.toContain(others);
+    const markdown = await (await browser.fetch('/me.md')).text();
+    expect(markdown).toContain(`[${stale}](${ORIGIN}/${stale.replace('#', '/issues/')}): Old rewrite, paused`);
+    expect(markdown).toContain(`[${fresh}](${ORIGIN}/${fresh.replace('#', '/issues/')}): New rewrite, working`);
+    expect(markdown).not.toContain(other);
+  });
+
+  test.each([
+    {
+      status: 'do-not-list',
+      reason: `${APP} is on the do-not-list, since its maintainers asked Good First Token to stop.`,
+      stop: () => addToDoNotList(env.DB, { repo: APP, reason: null, addedBy: maintainer.githubId }, Date.now()),
+      visibleInFeed: false,
+    },
+    {
+      status: 'delisted',
+      reason: `${APP} is archived on GitHub.`,
+      stop: () => setDelisted(env.DB, APP, delistedReason(APP, 'archived'), Date.now()),
+      visibleInFeed: true,
+    },
+  ])('shows claims on a $status project as release only, with the reason, and still lets the donor release them', async ({
+    reason, stop, visibleInFeed,
+  }) => {
+    await project({ tags: ['help wanted'], prMode: 'reviewed' });
+    const issue = await tagged();
+    const priya = await agentOf('priya');
+    const claim = await claimOn(priya, issue);
+    await stop();
+    const working = (await tool(priya, 'my_work', {})).structuredContent?.working;
+    expect(working).toMatchObject([{ claimId: claim, state: 'active', resumable: false }]);
+
+    const browser = await site('priya');
+    const html = await (await browser.fetch('/me')).text();
+    const markdown = await (await browser.fetch('/me.md')).text();
+    expect({
+      htmlStatus: html.includes('>release only<'),
+      htmlReason: html.includes(`>${reason}<`),
+      reasonHint: html.includes('Your reason may appear in the public feed.'),
+      markdownStatus: markdown.includes(', release only.'),
+      markdownReason: markdown.includes(reason),
+      markdownHint: markdown.includes('The reason may appear in the public feed.'),
+    }).toEqual({
+      htmlStatus: true,
+      htmlReason: true,
+      reasonHint: true,
+      markdownStatus: true,
+      markdownReason: true,
+      markdownHint: true,
+    });
+
+    const releaseReason = 'The project stopped taking work.';
+    const done = await back(browser, await browser.post('/me', release(claim, releaseReason)));
+    expect(shown(done)).toContain(`Released your claim on ${issue}.`);
+    const room = issueRoom(env.ISSUE_ROOM, issue);
+    expect((await room.snapshot()).claims).toContainEqual(expect.objectContaining({ id: claim, state: 'released', releaseReason }));
+    expect((await room.history()).some((event) => event.kind === 'released' && event.text.includes(releaseReason))).toBe(visibleInFeed);
+  });
+
+  test('Release applies the shared reason validation and gives up the claim with its public reason', async () => {
+    await project({ tags: ['help wanted'], prMode: 'reviewed' });
+    const issue = await tagged();
+    const priya = await agentOf('priya');
+    const claim = await claimOn(priya, issue);
+    const browser = await site('priya');
+
+    const empty = await back(browser, await browser.post('/me', release(claim, ' \t ')));
+    expect(shown(empty)).toContain('reason: must not be empty');
+    const long = await back(browser, await browser.post('/me', release(claim, 'x'.repeat(MAX_RELEASE_REASON + 1))));
+    expect(shown(long)).toContain(`reason: must be at most ${String(MAX_RELEASE_REASON)} characters`);
+    expect(await stateOf(issue, claim)).toBe('active');
+
+    const done = await back(browser, await browser.post('/me', release(claim, '  Out of\r\n time.  ')));
+    expect(shown(done)).toContain(`Released your claim on ${issue}.`);
+    expect(done).not.toContain(`name="claim" value="${claim}"`);
+    expect((await issueRoom(env.ISSUE_ROOM, issue).snapshot()).claims).toContainEqual(
+      expect.objectContaining({ id: claim, state: 'released', releaseReason: 'Out of time.' }),
+    );
+
+    const repeated = await back(browser, await browser.post('/me', release(claim, 'A second reason.')));
+    expect(shown(repeated)).toContain('This claim was released.');
+    expect((await issueRoom(env.ISSUE_ROOM, issue).snapshot()).claims).toContainEqual(
+      expect.objectContaining({ id: claim, state: 'released', releaseReason: 'Out of time.' }),
+    );
+  });
+
+  test("Release changes nothing on someone else's claim", async () => {
+    await project({ tags: ['help wanted'], prMode: 'reviewed' });
+    const issue = await tagged();
+    const claim = await claimOn(await agentOf('priya'), issue);
+    const kenji = await site('kenji');
+
+    const answer = await back(kenji, await kenji.post('/me', release(claim, 'No time left.')));
+
+    expect(shown(answer)).toContain('Only the person who made the claim can do this.');
+    expect(await stateOf(issue, claim)).toBe('active');
+  });
+});
 
 describe('the review queue on /me', () => {
   test("lists the person's own work waiting for its PR, with its summary and diff, and nobody else's", async () => {

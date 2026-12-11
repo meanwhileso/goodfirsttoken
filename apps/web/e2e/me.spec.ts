@@ -157,6 +157,12 @@ async function push(
 test.beforeAll(async ({ request }) => {
   expect((await request.post('/dev/seed')).status()).toBe(200);
   agent = await connectAgent(SITE, runAddress(), 'priya');
+  // Earlier specs leave work in progress for priya. Start her queue here
+  // with the claims this file makes, so the screenshots have the same rows.
+  const { working } = await call('my_work', {});
+  for (const { claimId } of working as { claimId: string }[]) {
+    await call('release_claim', { claimId, reason: 'The next browser test starts with its own claims.' });
+  }
   const { sessionId } = await call('start_session', { agent: 'claude-code', budget: { kind: 'until_limit' } });
   const bundler = await call('claim_issue', { sessionId, issue: BUNDLER });
   const bundlerBranch = (bundler.branch as { name: string }).name;
@@ -196,6 +202,54 @@ test.beforeAll(async ({ request }) => {
 
 test.afterAll(async () => {
   await agent.close();
+});
+
+test('the donor sees a working claim and a paused claim on /me and can release each with a public reason', async ({ page, request }, testInfo) => {
+  const active = 'sample-owner/sample-app#1952';
+  const paused = 'sample-owner/sample-desktop#1952';
+  for (const [issue, idle, title] of [
+    [active, false, 'Keep the query string when a rewrite runs'],
+    [paused, true, 'Restore the keyboard layout after sleep'],
+  ] as const) {
+    const seeded = await request.post('/dev/work', { data: { login: 'priya', issue, action: 'claim', paused: idle, title } });
+    expect(seeded.ok()).toBe(true);
+    expect(await seeded.json()).toMatchObject({ ok: true, created: true });
+  }
+
+  await devSignIn(page, 'priya');
+  const claims = page.locator('.claim-item');
+  const working = claims.filter({ hasText: active });
+  const waiting = claims.filter({ hasText: paused });
+  await expect(claims).toHaveCount(2);
+  await expect(claims.first()).toContainText(paused);
+  await expect(waiting.locator('.chip')).toHaveText('paused');
+  await expect(working.locator('.chip')).toHaveText('working');
+
+  await waiting.getByText('Release', { exact: true }).click();
+  await expect(waiting.getByLabel('Reason')).toBeVisible();
+  await expect(waiting.getByText('Your reason may appear in the public feed.')).toBeVisible();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await scrollsSideways(page), `${String(width)}px`).toBe(false);
+    const path = testInfo.outputPath(`claims-${String(width)}.png`);
+    await page.screenshot({ path, fullPage: true });
+    await testInfo.attach(`claims on /me at ${String(width)}px`, { path, contentType: 'image/png' });
+  }
+
+  await waiting.getByLabel('Reason').fill('I need more time on another issue.');
+  await waiting.getByRole('button', { name: 'Release claim' }).click();
+  await expect(page.getByRole('status')).toContainText(`Released your claim on ${paused}`);
+  await expect(waiting).toHaveCount(0);
+  await expect(working).toBeVisible();
+
+  await working.getByText('Release', { exact: true }).click();
+  await working.getByLabel('Reason').fill('My agent ran out of time.');
+  await working.getByRole('button', { name: 'Release claim' }).click();
+  await expect(page.getByRole('status')).toContainText(`Released your claim on ${active}`);
+  await expect(claims).toHaveCount(0);
+  expect(await call('my_work', {})).toMatchObject({ working: [] });
 });
 
 test("Open PR on /me clears the pushed work, opens nothing on GitHub, and links GitHub's form for its PR", async ({ page, request }) => {
@@ -360,7 +414,8 @@ test("arjun's /me shows his stalled PR first with the step to take, the PR that 
   await expect(prs.nth(0)).toContainText('A follow-up has waited a day with no run to sort it.');
   await expect(prs.nth(1)).toContainText('PR #1312');
   await expect(prs.nth(1).locator('.chip')).toHaveText('waiting for you');
-  await expect(prs.nth(1)).toContainText('Could this also cover the greeter on the second monitor?');
+  const reviewerWords = 'Could this also cover the greeter on the second monitor?';
+  await expect(prs.nth(1).locator('blockquote').filter({ hasText: reviewerWords })).toHaveText(reviewerWords);
   await expect(prs.nth(1)).toContainText('Your agent asks: The issue names the lock screen only.');
   await expect(prs.nth(1)).toContainText('checked again once you answer');
   const follow = page.getByRole('region', { name: 'follow-through' });

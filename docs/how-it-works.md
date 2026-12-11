@@ -3454,20 +3454,17 @@ site's way to ask. They call the same code as `request_repo`.
 
 ## Your queue on /me
 
-`/me` is the signed-in person's own page: their open PRs and how their
-agent follows each, their review queue, the projects they registered, their
-requests for a repo, their
-follow-through mode, wakes, and feed, their connected agents, their
-interests, and sign-out. What it
-shows, and in what order, is in
+`/me` is the signed-in person's own page. It shows their open PRs and how
+their agent follows each, their review queue, claims in progress, projects
+they registered, and requests for a repo. It also holds their follow-through
+mode, wakes, feed, connected agents, interests, and sign-out. See
 [brand/brief-website.md](../brand/brief-website.md).
 
 - Someone signed out is sent to `/sign-in`, under
   [Signing in](#signing-in). The page's data also loads from a server
   function at a URL of its own, under `/_serverFn/`, which anyone can call.
   It reads the session first, reads nothing for someone signed out, and
-  reads only the signed-in person's own agents, queue, open PRs, wakes,
-  and interests.
+  reads only the signed-in person's own data.
 - The agents, each with Disconnect, are under Connected agents on /me in
   [Connecting an agent](#connecting-an-agent).
 - Each part is read on its own. When GitHub no longer takes the token from
@@ -3532,6 +3529,16 @@ empty. It never holds the agent's summary.
   to the body as LF, like the rest of the description.
 - When the work isn't cleared, the page doesn't keep the words, and the
   field starts empty again.
+
+**Claims in progress** uses the same list as `my_work`. It shows the
+person's working and paused claims, with paused claims first. Each claim
+links to its issue's live page. When a claim can't resume, the list marks
+it as release only and says why. To give up a claim, choose Release and
+enter a short reason. The form uses the same reason and ownership checks
+as `release_claim`. Once released, the claim leaves the list and stops
+holding a slot. The reason may appear in the public feed. The do-not-list
+hides events for the projects or issue repos it covers. The `/me.md` list
+gives agents the claim IDs for `release_claim`.
 
 **Your projects** come after the review queue and before your requests.
 They are the projects the person registered as a maintainer, newest first
@@ -3667,7 +3674,7 @@ saved the same way, so the person's agent reads the same interests from
 `start_session`. A form that breaks the schema saves nothing, and says
 why.
 
-**Forms.** The Open PR, Withdraw, follow-through, and interests forms post to `/me`.
+**Forms.** The Open PR, Release, Withdraw, follow-through, and interests forms post to `/me`.
 Disconnect and sign-out post under `/auth`, under [Signing in](#signing-in).
 
 - A form to `/me` is checked as Disconnect is. It has to come from the site
@@ -6467,9 +6474,9 @@ to, as `/start.md` names its server.
   their queue with its diff
   links, time left, the donor's own PR when it is open and not recorded
   yet, and, for cleared work, the link to open its PR on
-  GitHub, their mode, wakes, and feed, their connected agents, and their
-  interests, and
-  `/admin.md` lists what waits, by kind and repo, the projects listed from a
+  GitHub. It also lists their claims in progress, mode, wakes, feed,
+  connected agents, and interests. `/admin.md` lists what waits, by kind
+  and repo, the projects listed from a
   policy, and the blocked donors. Their forms stay on the pages. Both are
   sent with `Cache-Control: no-store`.
 - `/design.md` names the parts of the design system and where they are

@@ -976,7 +976,7 @@ The rules are in [how-it-works.md](how-it-works.md#your-queue-on-me).
 
 | File | What it does |
 |---|---|
-| `src/me/page.ts` | What `/me` reads, and the answer to its forms: Open PR, which clears the work to open as a PR and opens nothing on GitHub, the follow-through forms, Withdraw, and the interests |
+| `src/me/page.ts` | What `/me` reads, and the answer to its forms: Open PR, which clears the work to open as a PR, Release, the follow-through forms, Withdraw, and the interests |
 | `src/me/follow.ts` | `readFollowThrough`: the person's open PRs, each with its state, follow-ups, and next check, their mode, and their wakes, each marked when it stopped |
 | `src/me/follow-words.ts` | The words for modes, states, harnesses, levels, steps, and next checks that the page, its notices, and `/me.md` share, with no server imports, so the page can use them |
 | `src/me/request-words.ts` | The words for a person's requests that the page and `/me.md` share: each status's name, the blocked donor's line, and the day a request was asked, with no server imports |
@@ -1002,6 +1002,11 @@ The rules are in [how-it-works.md](how-it-works.md#your-queue-on-me).
   `setFollowThroughAs` in `src/mcp/donor.ts`, which the tool wraps as its
   answer, so its checks and `saveFollowThrough`'s one batch are the same
   for both.
+- **Claims in progress.** `workingClaims` in `src/mcp/donor.ts` reads the
+  person's unfinished claims for `my_work`, `/me`, and `/me.md`. Release
+  validates against the `release_claim` input schema and calls
+  `releaseClaimAs`, which checks ownership and releases the claim through
+  its issue room for both the tool and the form.
 - **Requests from the database alone.** `readRequests` in `src/me/page.ts`
   calls `liveRequests` in `src/requests/request.ts`, which reads
   `listLiveRequests` in `src/db/requests.ts`, newest first through
@@ -4181,7 +4186,7 @@ end-to-end tests. The rules are in
 | `src/dev/sample-work.ts` | The sample people, projects, issues, and claims, and a donor's followed PRs and wakes |
 | `apps/web/scripts/seed-local.mjs` | What `pnpm seed` runs to call the route |
 | `src/routes/dev.work.ts` | The route, which hands every method to `handleDevWork` |
-| `src/dev/work.ts` | `handleDevWork`, which works an issue as a sample person through its room |
+| `src/dev/work.ts` | `handleDevWork`, which works an issue as a sample person through its room. A claim with `paused: true` starts one idle window in the past so the room can pause it |
 | `src/dev/gate.ts` | `devOnlyRequest`, the check both routes make first |
 
 - **Two checks.** `handleDevSeed` and `handleDevWork` answer `404` unless

@@ -109,6 +109,8 @@ export interface ClaimRequest {
   startCommit: string;
   /** How many people may hold the issue at once: the project's claims per issue. */
   slots: number;
+  /** Only /dev/work puts a new claim in the past, to exercise its timer. */
+  claimedAt?: number;
 }
 
 export interface Refused {
@@ -323,7 +325,7 @@ export class IssueRoom extends DurableObject<Env> {
         ownProject: request.ownProject,
         startCommit: request.startCommit,
         tokenEstimate: null,
-        ...newClaim(now),
+        ...newClaim(request.claimedAt ?? now),
       },
       'claim',
     );
@@ -357,7 +359,7 @@ export class IssueRoom extends DurableObject<Env> {
       record.id,
       JSON.stringify(record),
     );
-    this.emit(record, 'claimed', 'claimed the issue', null, now);
+    this.emit(record, 'claimed', 'claimed the issue', null, record.claimedAt);
     return this.done(now, { ok: true, claim: record, created: true, slotsTaken: holders.length + 1, slots });
   }
 
