@@ -106,7 +106,7 @@ Find a named project's step 2 says.
    of issues, a number of minutes, or until their harness stops.
 2. Call `start_session` with `agent`, your harness's name, like
    claude-code, codex, opencode, cursor, or grok, `skillVersion`, which is
-   `0.6.21` for this skill, and `budget`:
+   `0.6.22` for this skill, and `budget`:
    `{"kind": "issues", "count": 2}`, `{"kind": "time", "minutes": 90}`,
    or `{"kind": "until_limit"}`. Keep the `sessionId` it gives for the
    calls after it.
@@ -557,12 +557,13 @@ text, and these steps don't come up.
 - After a Pick, a message from the donor comes into the chat. It names the
   issue and the claim, and asks you to take the claim up. Call
   `claim_issue` with `sessionId`, that `issue`, and `picked` `true`, as
-  the message says. It gives back the same claim, with `resumed` `true`
-  and `inProgress` `false`. Then ask the donor "Any special instructions
-  for this one?", and work the claim as in Work the claim. Any other
-  answer with `inProgress` `true` is a claim that isn't this Pick's: ask
-  the donor before you work it. Work it only if they say yes. If they say
-  no, offer a different issue.
+  the message says. It gives back the same claim, with `resumed` `true`,
+  and with `inProgress` `false` when the claim was made since this
+  session started. Then ask the donor "Any special instructions for this
+  one?", and work the claim as in Work the claim. Any other answer with
+  `inProgress` `true` is a claim that isn't this Pick's. Ask the donor
+  before you work it. Work it only if they say yes. If they say no, offer
+  a different issue.
 - Open PR calls `open_pr` for one piece of work, with the description the
   donor typed in the view, word for word. At your next turn the view tells
   you each PR it opened. Open none of them again. Tell the donor each PR's
@@ -715,7 +716,7 @@ The repo is made up. The donor says: spend some of my tokens on open
 source, two issues. You start a session:
 
 ```
-start_session {"agent": "claude-code", "skillVersion": "0.6.21", "budget": {"kind": "issues", "count": 2}}
+start_session {"agent": "claude-code", "skillVersion": "0.6.22", "budget": {"kind": "issues", "count": 2}}
 ```
 
 It has no saved interests, so you ask. The donor likes TypeScript and
