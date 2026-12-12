@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { readFile } from 'node:fs/promises';
 import type { Locator, Page } from '@playwright/test';
 import { SAMPLE_COMMAND, SAMPLE_EVENTS, SAMPLE_PROMPT } from '../src/design/samples';
@@ -671,6 +672,17 @@ test('a toggle chip shows whether it is pressed, and pressing one lets go of the
 });
 
 test.describe('accessibility', () => {
+  test('in-text links have a cue besides color', async ({ page }) => {
+    for (const path of ['/design', '/maintainers']) {
+      await page.goto(path);
+      await page.evaluate(() => document.fonts.ready);
+
+      const { violations } = await new AxeBuilder({ page }).withRules(['link-in-text-block']).analyze();
+
+      expect(violations, path).toEqual([]);
+    }
+  });
+
   test('all text has at least 4.5:1 contrast on its background, or 3:1 when large', async ({ page }) => {
     await openDesignPaused(page);
     await installContrast(page);
