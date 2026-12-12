@@ -13,10 +13,21 @@ export async function copyText(text: string): Promise<boolean> {
 
 const RESET_AFTER_MS = 1600;
 
+const WORDS = { idle: 'copy', copied: 'copied', refused: 'select it' } as const;
+
+/**
+ * The button's accessible name. It holds the visible word, so a person who
+ * says what they see, like "click copied", reaches the button, and it keeps
+ * `name` so a screen reader still hears what is copied.
+ */
+function accessibleName(word: string, name: string): string {
+  return name.toLowerCase().includes(word) ? name : `${word}. ${name}`;
+}
+
 /**
  * A `copy` button that says `copied` in place, or `select it` when the
- * browser refuses, then goes back to `copy`. `name` is what a screen reader
- * calls it, like `Copy prompt`, and a status beside it says what happened.
+ * browser refuses, then goes back to `copy`. `name` says what it copies, like
+ * `Copy prompt`, and a status beside it says what happened.
  */
 export function CopyButton({ text, name, className }: { text: string; name: string; className?: string }) {
   const [state, setState] = useState<'idle' | 'copied' | 'refused'>('idle');
@@ -31,8 +42,8 @@ export function CopyButton({ text, name, className }: { text: string; name: stri
 
   return (
     <>
-      <button type="button" className={cx('copy-btn', className)} aria-label={name} onClick={() => void copy()}>
-        {{ idle: 'copy', copied: 'copied', refused: 'select it' }[state]}
+      <button type="button" className={cx('copy-btn', className)} aria-label={accessibleName(WORDS[state], name)} onClick={() => void copy()}>
+        {WORDS[state]}
       </button>
       <span className="visually-hidden" role="status">
         {{ idle: '', copied: 'Copied.', refused: 'The browser would not copy. Select the text and copy it.' }[state]}

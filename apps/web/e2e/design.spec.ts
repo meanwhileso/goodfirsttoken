@@ -528,6 +528,47 @@ test.describe('the prompt', () => {
     await expect(button).toHaveText('select it');
   });
 
+  // WCAG 2.5.3, and axe's label-content-name-mismatch: a person who says what
+  // they see, like "click copied", has to reach the button. So its name holds
+  // its visible text in every state, and still says what it copies.
+  test("the copy button's accessible name holds its visible text, and says what it copies, when idle", async ({ page }) => {
+    await openDesign(page);
+    const button = page.locator('.prompt:not(.prompt--shell) .copy-btn');
+
+    await expect(button).toHaveText('copy');
+    await expect(button).toHaveAccessibleName(/copy/i);
+    await expect(button).toHaveAccessibleName(/prompt/i);
+  });
+
+  test("the copy button's accessible name holds copied, and says what it copies, once it has copied", async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    // Paused, so the button can't go back to `copy` before the checks run.
+    await openDesignPaused(page);
+    const button = page.locator('.prompt:not(.prompt--shell) .copy-btn');
+
+    await button.click();
+
+    await expect(button).toHaveText('copied');
+    await expect(button).toHaveAccessibleName(/copied/i);
+    await expect(button).toHaveAccessibleName(/prompt/i);
+  });
+
+  test("the copy button's accessible name holds select it, and says what it copies, when the browser refuses", async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator.clipboard, 'writeText', {
+        value: () => Promise.reject(new Error('Refused by the test')),
+      });
+    });
+    await openDesignPaused(page);
+    const button = page.locator('.prompt:not(.prompt--shell) .copy-btn');
+
+    await button.click();
+
+    await expect(button).toHaveText('select it');
+    await expect(button).toHaveAccessibleName(/select it/i);
+    await expect(button).toHaveAccessibleName(/prompt/i);
+  });
+
   test('each open-in link opens its harness with the prompt filled in', async ({ page }) => {
     await openDesign(page);
     const link = async (name: string) => new URL((await page.locator('.open-in').getByRole('link', { name }).getAttribute('href')) ?? '');
