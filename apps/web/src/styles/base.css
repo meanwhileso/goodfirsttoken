@@ -27,6 +27,11 @@ h1, h2, h3 { margin: 0; text-wrap: balance; font-weight: 600; }
 p { margin: 0; text-wrap: pretty; }
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* A link in running text keeps an underline, so its color is not its only
+   cue. Blocks that read as text, and mono text runs, get it everywhere. */
+:where(p, dd, blockquote, figcaption, td, th, .mono) a {
+  text-decoration: underline; text-underline-offset: 3px;
+}
 :focus-visible { outline: none; box-shadow: var(--focus); border-radius: var(--r-sm); }
 button { font: inherit; }
 input[type="checkbox"] { accent-color: var(--accent); }
