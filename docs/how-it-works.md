@@ -6405,8 +6405,8 @@ and keyboard focus. The full roles and tokens are in
   `copy` after 1.6 seconds. A command's box can show a shorter form than the
   button copies, like a URL without `https://`. A screen reader hears each
   button by what it copies, like `Copy prompt` or `Copy command`. After a
-  click its name starts with the visible word, like `copied. Copy prompt`, so
-  a person who says what they see can reach it. A status says whether the
+  click its name starts with the visible word, like `copied. Copy prompt`,
+  so a person who says what they see can reach it. A status says whether the
   copy worked.
 - A command for a terminal sits in a small box with a `$`. One typed into an
   agent, like a slash command, sits in a small box with the prompt's `›`.
