@@ -3103,9 +3103,9 @@ a donor's work.
   with `donor_blocked`. It refuses a claim whose project isn't approved, is
   paused, or is on the do-not-list with `project_not_open`, as claiming
   does, and one the sync delisted, approved or paused, with the reason the
-  sync gave, as `my_work` gives it. It refuses a claim its room holds as
-  released or expired with
-  `claim_released` or `claim_expired`, and a claim whose PR the PRs table
+  sync gave, as `my_work` gives it. A claim its room holds as released or
+  expired is refused with `claim_released` or `claim_expired` even when
+  its project has stopped, and a claim whose PR the PRs table
   shows merged or closed with `pr_closed`, which says which, and for a PR
   closed without merging, that the issue takes claims again while it is
   open and tagged. None of these makes a call to GitHub. A claim whose PR

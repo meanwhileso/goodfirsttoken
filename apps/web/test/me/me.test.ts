@@ -441,6 +441,30 @@ describe('Open PR on /me', () => {
     expect(await clearance(claimId)).toBeNull();
   });
 
+  test('an expired claim on a stopped project is refused on /me without suggesting claiming again', async () => {
+    await project({ tags: ['help wanted'], prMode: 'reviewed' });
+    const issue = await tagged();
+    const priya = await agentOf('priya');
+    const claimId = await submitted(priya, issue);
+    const browser = await site('priya');
+    await addToDoNotList(env.DB, { repo: APP, reason: null, addedBy: maintainer.githubId }, Date.now());
+
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(Date.now() + REVIEW_WINDOW_MS + 60_000);
+      const answer = await back(browser, await browser.post('/me', openPr(claimId)));
+
+      expect(shown(answer)).toContain(
+        'No PR opened. The claim expired before its PR opened. The project no longer takes work through Good First Token. Pick another issue.',
+      );
+      expect(shown(answer)).not.toContain('claim the issue again');
+      expect(shown(answer)).not.toContain('release_claim');
+      expect(await clearance(claimId)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   test('work in a project paused since the page loaded is refused with what the person can do, and clears nothing', async () => {
     await project({ tags: ['help wanted'], prMode: 'reviewed' });
     const issue = await tagged();

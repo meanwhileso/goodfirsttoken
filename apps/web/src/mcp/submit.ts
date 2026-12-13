@@ -102,7 +102,9 @@ interface Work {
 /**
  * The caller's claim, checked before anything goes to GitHub: it is theirs,
  * they aren't blocked, its project still takes work, and the claim can take
- * `event` now. A claim whose PR merged or closed takes no more work.
+ * `event` now. A claim its room holds as released or expired is refused with
+ * `claim_released` or `claim_expired` even when its project has stopped. A
+ * claim whose PR merged or closed takes no more work.
  */
 async function workOn(caller: Caller, claimId: string, event: ClaimEvent, now: number): Promise<Work | Refusal> {
   const found = await ownClaim(caller, claimId);
