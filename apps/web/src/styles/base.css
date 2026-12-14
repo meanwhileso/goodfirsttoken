@@ -30,13 +30,8 @@ a:hover { text-decoration: underline; text-underline-offset: 3px; }
 /* A link in running text keeps an underline, so its color is not its only
    cue. Blocks that read as text, and mono text runs, get it everywhere.
    Navigation and stand-alone command links are not running text. */
-:where(p, dd, blockquote, figcaption, td, th, .mono) a {
+:where(p, dd, blockquote, figcaption, td, th, span.mono) a:not(.project-stream, .person-stream) {
   text-decoration: underline; text-underline-offset: 3px;
-}
-nav[aria-label="Breadcrumb"] a,
-p.project-note > a.project-stream,
-p.person-note > a.person-stream {
-  text-decoration: none;
 }
 :focus-visible { outline: none; box-shadow: var(--focus); border-radius: var(--r-sm); }
 button { font: inherit; }
