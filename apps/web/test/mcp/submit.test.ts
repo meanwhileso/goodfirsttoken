@@ -907,6 +907,29 @@ describe('who can submit and clear work', () => {
     ]);
   });
 
+  test('a released or expired claim on a do-not-list project returns claim_released or claim_expired', async () => {
+    await project(APP, reviewed);
+    const [activeIssue, releasedIssue, expiredIssue] = [await tagged(APP), await tagged(APP), await tagged(APP)];
+    const priya = await donor('priya');
+    const active = await claim(priya, activeIssue);
+    const released = await claim(priya, releasedIssue);
+    await call(priya, 'release_claim', { claimId: released.claimId, reason: 'done for now' });
+    const expiredId = await claimMadeAgo(expiredIssue, 25 * HOUR);
+    await removeProject(APP);
+
+    const activeSubmit = await submit(priya, active.claimId, { 'a.txt': 'a\n' });
+    const releasedSubmit = await submit(priya, released.claimId, { 'b.txt': 'b\n' });
+    const releasedOpen = await call(priya, 'open_pr', { claimId: released.claimId });
+    const expiredSubmit = await submit(priya, expiredId, { 'c.txt': 'c\n' });
+    const expiredOpen = await call(priya, 'open_pr', { claimId: expiredId });
+
+    expect(refusalOf(activeSubmit)).toBe('project_not_open');
+    expect(refusalOf(releasedSubmit)).toBe('claim_released');
+    expect(refusalOf(releasedOpen)).toBe('claim_released');
+    expect(refusalOf(expiredSubmit)).toBe('claim_expired');
+    expect(refusalOf(expiredOpen)).toBe('claim_expired');
+  });
+
   test('a claim on a project the sync delisted takes no submit and no clearance, says why, and nothing reaches GitHub', async () => {
     await project(APP, reviewed);
     await project(TOOLS, reviewed);
