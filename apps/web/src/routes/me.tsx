@@ -27,6 +27,7 @@ import { Rail, RailHead, RailSection } from '../components/Rail';
 import { SplitBadge, SplitBadges } from '../components/SplitBadge';
 import type { Connection } from '../mcp/connections';
 import type { ReviewItem } from '../mcp/submit';
+import { claimStateName, CLAIMS_UNREADABLE, RELEASE_REASON_HINT } from '../me/claim-words';
 import { getMePage, type Queue, type RequestsShown } from '../me/data';
 import type { OwnProject } from '../me/projects';
 import { PROJECT_STATUS_NAMES, PROJECTS_UNREADABLE, REGISTER_AGAIN } from '../me/project-words';
@@ -301,7 +302,7 @@ type WorkingClaims = ToolOutput<'my_work'>['working'];
 
 function ClaimItem({ claim }: { claim: WorkingClaims[number] }) {
   const reasonId = useId();
-  const state = !claim.resumable ? 'release only' : claim.state === 'paused' ? 'paused' : 'working';
+  const state = claimStateName(claim);
   return (
     <li className="claim-item">
       <div className="queue-item__head">
@@ -320,7 +321,7 @@ function ClaimItem({ claim }: { claim: WorkingClaims[number] }) {
           <div className="account-field">
             <label htmlFor={reasonId}>Reason</label>
             <input id={reasonId} name="reason" className="account-input" required maxLength={MAX_RELEASE_REASON} aria-describedby={`${reasonId}-note`} />
-            <p id={`${reasonId}-note`} className="small muted">Your reason may appear in the public feed.</p>
+            <p id={`${reasonId}-note`} className="small muted">{RELEASE_REASON_HINT}</p>
           </div>
           <div className="cluster">
             <Button type="submit" variant="danger" size="sm">Release claim</Button>
@@ -339,7 +340,7 @@ function ClaimsInProgress({ claims }: { claims: WorkingClaims | null }) {
         <Marker as="h2" count={claims?.length}>Claims in progress</Marker>
       </RailHead>
       {claims === null ? (
-        <p className="account__empty">Your claims can&apos;t be read right now. Load the page again in a minute.</p>
+        <p className="account__empty">{CLAIMS_UNREADABLE}</p>
       ) : (
         <ul className="queue">
           {claims.map((claim) => <ClaimItem key={claim.claimId} claim={claim} />)}

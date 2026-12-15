@@ -109,7 +109,10 @@ only.
    `release_claim`, as the reason says.
 4. To go on with a claim that is resumable, start a session as in Start a
    session, claim its issue again with `claim_issue`, and work it as in
-   Work the claim.
+   Work the claim. When the answer has `inProgress` `true`, the issue is
+   already in progress, maybe in another of the donor's sessions. Ask the
+   donor before you work it. Work it only if they say yes. If they say no,
+   offer a different issue.
 5. The follow skill's run checks each PR in `openPrs`, as in Check open
    PRs. How the donor's PRs ended, merged or closed, comes from `check_pr`
    when it finds the end, or else with their next `start_session`, once.
@@ -235,7 +238,7 @@ first, then the rest, oldest first.
    of issues, a number of minutes, or until their harness stops.
 2. Call `start_session` with `agent`, your harness's name, like
    claude-code, codex, opencode, cursor, or grok, `skillVersion`, which is
-   `0.6.21` for this skill, and `budget`:
+   `0.6.22` for this skill, and `budget`:
    `{"kind": "issues", "count": 2}`, `{"kind": "time", "minutes": 90}`,
    or `{"kind": "until_limit"}`. Keep the `sessionId` it gives for the
    calls after it.
@@ -520,12 +523,13 @@ text, and these steps don't come up.
 - After a Pick, a message from the donor comes into the chat. It names the
   issue and the claim, and asks you to take the claim up. Call
   `claim_issue` with `sessionId`, that `issue`, and `picked` `true`, as
-  the message says. It gives back the same claim, with `resumed` `true`
-  and `inProgress` `false`. Then ask the donor "Any special instructions
-  for this one?", and work the claim as in Work the claim. Any other
-  answer with `inProgress` `true` is a claim that isn't this Pick's: ask
-  the donor before you work it. Work it only if they say yes. If they say
-  no, offer a different issue.
+  the message says. It gives back the same claim, with `resumed` `true`,
+  and with `inProgress` `false` when the claim was made since this
+  session started. Then ask the donor "Any special instructions for this
+  one?", and work the claim as in Work the claim. Any other answer with
+  `inProgress` `true` is a claim that isn't this Pick's. Ask the donor
+  before you work it. Work it only if they say yes. If they say no, offer
+  a different issue.
 - Open PR calls `open_pr` for one piece of work, with the description the
   donor typed in the view, word for word. At your next turn the view tells
   you each PR it opened. Open none of them again. Tell the donor each PR's

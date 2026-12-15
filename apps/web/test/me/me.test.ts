@@ -255,7 +255,7 @@ describe('claims in progress on /me', () => {
       reasonHint: html.includes('Your reason may appear in the public feed.'),
       markdownStatus: markdown.includes(', release only.'),
       markdownReason: markdown.includes(reason),
-      markdownHint: markdown.includes('The reason may appear in the public feed.'),
+      markdownHint: markdown.includes('Your reason may appear in the public feed.'),
     }).toEqual({
       htmlStatus: true,
       htmlReason: true,

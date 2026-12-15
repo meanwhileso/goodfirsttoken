@@ -977,6 +977,7 @@ The rules are in [how-it-works.md](how-it-works.md#your-queue-on-me).
 | File | What it does |
 |---|---|
 | `src/me/page.ts` | What `/me` reads, and the answer to its forms: Open PR, which clears the work to open as a PR, Release, the follow-through forms, Withdraw, and the interests |
+| `src/me/claim-words.ts` | Claim labels and notes shared with `/me.md` |
 | `src/me/follow.ts` | `readFollowThrough`: the person's open PRs, each with its state, follow-ups, and next check, their mode, and their wakes, each marked when it stopped |
 | `src/me/follow-words.ts` | The words for modes, states, harnesses, levels, steps, and next checks that the page, its notices, and `/me.md` share, with no server imports, so the page can use them |
 | `src/me/request-words.ts` | The words for a person's requests that the page and `/me.md` share: each status's name, the blocked donor's line, and the day a request was asked, with no server imports |

@@ -105,7 +105,7 @@ only.
    of issues, a number of minutes, or until their harness stops.
 2. Call `start_session` with `agent`, your harness's name, like
    claude-code, codex, opencode, cursor, or grok, `skillVersion`, which is
-   `0.6.21` for this skill, and `budget`:
+   `0.6.22` for this skill, and `budget`:
    `{"kind": "issues", "count": 2}`, `{"kind": "time", "minutes": 90}`,
    or `{"kind": "until_limit"}`. Keep the `sessionId` it gives for the
    calls after it.
@@ -286,7 +286,10 @@ When the donor wants the issue they named first, go on to Claim the issue.
    name one.
 2. Call `claim_issue` with `sessionId` and the issue as `issue`. When the
    donor already holds a claim on it, the answer has `resumed` `true`, and
-   the commit the claim started from.
+   the commit the claim started from. When the answer has `inProgress`
+   `true`, the issue is already in progress, maybe in another of the
+   donor's sessions. Ask the donor before you work it. Work it only if
+   they say yes. If they say no, offer a different issue.
 3. When it is refused with `cla_required`, show the donor the CLA's link,
    and ask them to confirm they signed it. Then call `claim_issue` again
    with `claConfirmed` set to that link.
@@ -526,12 +529,13 @@ text, and these steps don't come up.
 - After a Pick, a message from the donor comes into the chat. It names the
   issue and the claim, and asks you to take the claim up. Call
   `claim_issue` with `sessionId`, that `issue`, and `picked` `true`, as
-  the message says. It gives back the same claim, with `resumed` `true`
-  and `inProgress` `false`. Then ask the donor "Any special instructions
-  for this one?", and work the claim as in Work the claim. Any other
-  answer with `inProgress` `true` is a claim that isn't this Pick's: ask
-  the donor before you work it. Work it only if they say yes. If they say
-  no, offer a different issue.
+  the message says. It gives back the same claim, with `resumed` `true`,
+  and with `inProgress` `false` when the claim was made since this
+  session started. Then ask the donor "Any special instructions for this
+  one?", and work the claim as in Work the claim. Any other answer with
+  `inProgress` `true` is a claim that isn't this Pick's. Ask the donor
+  before you work it. Work it only if they say yes. If they say no, offer
+  a different issue.
 - Open PR calls `open_pr` for one piece of work, with the description the
   donor typed in the view, word for word. At your next turn the view tells
   you each PR it opened. Open none of them again. Tell the donor each PR's
@@ -663,7 +667,7 @@ The repo is made up. The donor says:
 for this one issue:
 
 ```
-start_session {"agent": "codex", "skillVersion": "0.6.21", "budget": {"kind": "issues", "count": 1}}
+start_session {"agent": "codex", "skillVersion": "0.6.22", "budget": {"kind": "issues", "count": 1}}
 ```
 
 Nothing waits, and the donor saved interests before. You claim the issue:

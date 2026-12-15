@@ -35,6 +35,7 @@ import type { Board, LeaderboardPage } from '../leaderboard/load';
 import { formatRate, formatTokens } from '../leaderboard/format';
 import type { LivePage } from '../live/load';
 import { followUpSource } from '@goodfirsttoken/core/text';
+import { claimStateName, CLAIMS_UNREADABLE, RELEASE_REASON_HINT } from '../me/claim-words';
 import type { FollowThroughShown } from '../me/follow';
 import { PROJECT_STATUS_NAMES, PROJECTS_UNREADABLE, REGISTER_AGAIN } from '../me/project-words';
 import { BLOCKED_REQUESTS, REQUEST_STATUS_NAMES, REQUESTS_UNREADABLE, WITHDRAW_BY_AGENT } from '../me/request-words';
@@ -656,15 +657,15 @@ export function meMarkdown(origin: string, page: MePage): string {
       : [
           '## Claims in progress',
           page.working === null
-            ? "Your claims can't be read right now. Try again in a moment."
+            ? CLAIMS_UNREADABLE
             : list(
                 page.working.map((claim) => {
-                  const state = !claim.resumable ? 'release only' : claim.state === 'paused' ? 'paused' : 'working';
+                  const state = claimStateName(claim);
                   const reason = claim.reason === null ? '' : ` ${text(claim.reason)}`;
                   return `${link(claim.issue, claim.liveUrl)}: ${text(claim.title)}, ${state}.${reason} Claim ${code(claim.claimId)}.`;
                 }),
               ),
-          page.working !== null && `To give up a claim, call ${code('release_claim')} with its claim ID and a short reason, or use Release on ${link('this page', `${origin}/me`)}. The reason may appear in the public feed.`,
+          page.working !== null && `To give up a claim, call ${code('release_claim')} with its claim ID and a short reason, or use Release on ${link('this page', `${origin}/me`)}. ${RELEASE_REASON_HINT}`,
         ]),
     ...(page.projects !== null && page.projects.length === 0
       ? []
