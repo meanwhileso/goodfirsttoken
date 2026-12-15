@@ -1989,8 +1989,9 @@ that break the rules, so it returns the problems for the caller to show.
 - **Migration `20261208180452_session_active_at.sql`** adds
   `donor_sessions.active_at`, which `suggest_issues` and `claim_issue` move
   forward. It is null for sessions made before it, which read as their
-  `started_at`. Only an `until_limit` session reads it, to stop hiding its
-  picks after 24 hours idle.
+  `started_at`. Sessions with an `issues` or `until_limit` budget use this
+  timestamp to stop hiding their picks after 24 hours idle. A `time` budget
+  does not use this timestamp.
 - **Migration `0011_policy_rereads.sql`** makes `policy_reads` and
   `policy_changes`, owned by `src/db/rereads.ts`, and adds
   `crawl_candidates.fingerprint`, null for a find stored before.

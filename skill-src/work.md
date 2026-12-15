@@ -40,7 +40,10 @@ When the donor wants the issue they named first, go on to Claim the issue.
    name one.
 2. Call `claim_issue` with `sessionId` and the issue as `issue`. When the
    donor already holds a claim on it, the answer has `resumed` `true`, and
-   the commit the claim started from.
+   the commit the claim started from. When the answer has `inProgress`
+   `true`, the issue is already in progress, maybe in another of the
+   donor's sessions. Ask the donor before you work it. Work it only if
+   they say yes. If they say no, offer a different issue.
 3. When it is refused with `cla_required`, show the donor the CLA's link,
    and ask them to confirm they signed it. Then call `claim_issue` again
    with `claConfirmed` set to that link.
