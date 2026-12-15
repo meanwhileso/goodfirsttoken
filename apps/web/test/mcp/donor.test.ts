@@ -1255,21 +1255,45 @@ describe('suggest_issues', () => {
     expect([...suggested(result)].sort()).toEqual([queuedSpent, queuedOther].sort());
   });
 
-  test("a session abandoned for more than a day stops hiding its queued picks from the donor's other sessions", async () => {
-    await project(APP);
-    const queued = await tagged(APP);
-    const current = await donor('priya');
-    const abandoned = await createSession(
-      env.DB,
-      { githubId: people.priya.githubId, agent: 'claude-code', budget: { kind: 'until_limit' } },
-      Date.now() - 25 * 60 * MINUTE,
-    );
-    await editSessionQueue(env.DB, abandoned.id, () => [queued]);
+  test.each([
+    { label: 'an until_limit budget', budget: { kind: 'until_limit' }, minutes: 24 * 60, legacy: false },
+    { label: 'an issues budget', budget: { kind: 'issues', count: 3 }, minutes: 24 * 60, legacy: false },
+    { label: 'an issues budget and no activity stamp', budget: { kind: 'issues', count: 3 }, minutes: 24 * 60, legacy: true },
+    { label: 'a time budget', budget: { kind: 'time', minutes: 30 }, minutes: 30, legacy: false },
+  ] as const)(
+    'a session with $label stops hiding its queued picks after $minutes minutes',
+    async ({ budget, minutes, legacy }) => {
+      await project(APP);
+      const queued = await tagged(APP);
+      const current = await donor('priya');
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const now = Date.now();
+      const other = await createSession(
+        env.DB,
+        { githubId: people.priya.githubId, agent: 'claude-code', budget },
+        now - minutes * MINUTE + 1,
+      );
+      await editSessionQueue(env.DB, other.id, () => [queued]);
+      if (legacy) {
+        await env.DB.prepare('UPDATE donor_sessions SET active_at = NULL WHERE id = ?').bind(other.id).run();
+      }
 
-    const result = await call(current.agent, 'suggest_issues', { sessionId: current.sessionId });
+      const active = await call(current.agent, 'suggest_issues', { sessionId: current.sessionId });
 
-    expect(suggested(result)).toEqual([queued]);
-  });
+      expect(refusalOf(active)).toBeNull();
+      expect(suggested(active)).toEqual([]);
+
+      vi.setSystemTime(now + 1);
+      const atCutoff = await call(current.agent, 'suggest_issues', { sessionId: current.sessionId });
+
+      expect(suggested(atCutoff)).toEqual([queued]);
+
+      vi.setSystemTime(now + 2);
+      const pastCutoff = await call(current.agent, 'suggest_issues', { sessionId: current.sessionId });
+
+      expect(suggested(pastCutoff)).toEqual([queued]);
+    },
+  );
 
   test("a session started more than a day ago keeps hiding its picks while its claim_issue calls keep it active", async () => {
     await project(APP);
@@ -1291,41 +1315,28 @@ describe('suggest_issues', () => {
     expect(suggested(result)).toEqual([]);
   });
 
-  test("a session started more than a day ago keeps hiding its picks while its suggest_issues calls keep it active", async () => {
-    await project(APP);
-    const queued = await tagged(APP);
-    const current = await donor('priya');
-    const old = await createSession(
-      env.DB,
-      { githubId: people.priya.githubId, agent: 'claude-code', budget: { kind: 'until_limit' } },
-      Date.now() - 25 * 60 * MINUTE,
-    );
-    await editSessionQueue(env.DB, old.id, () => [queued]);
+  test.each([{ kind: 'until_limit' }, { kind: 'issues', count: 3 }] as const)(
+    'a session with an $kind budget keeps hiding its picks when it calls suggest_issues more than a day after it started',
+    async (budget) => {
+      await project(APP);
+      const queued = await tagged(APP);
+      const current = await donor('priya');
+      const old = await createSession(
+        env.DB,
+        { githubId: people.priya.githubId, agent: 'claude-code', budget },
+        Date.now() - 25 * 60 * MINUTE,
+      );
+      await editSessionQueue(env.DB, old.id, () => [queued]);
 
-    const own = await call(current.agent, 'suggest_issues', { sessionId: old.id });
-    const result = await call(current.agent, 'suggest_issues', { sessionId: current.sessionId });
+      const own = await call(current.agent, 'suggest_issues', { sessionId: old.id });
+      const result = await call(current.agent, 'suggest_issues', { sessionId: current.sessionId });
 
-    expect(refusalOf(own)).toBeNull();
-    expect(refusalOf(result)).toBeNull();
-    expect(suggested(own)).toEqual([]);
-    expect(suggested(result)).toEqual([]);
-  });
-
-  test("a session with an issues budget that idled for more than a day still hides its queued picks", async () => {
-    await project(APP);
-    const queued = await tagged(APP);
-    const current = await donor('priya');
-    const idle = await createSession(
-      env.DB,
-      { githubId: people.priya.githubId, agent: 'claude-code', budget: { kind: 'issues', count: 3 } },
-      Date.now() - 25 * 60 * MINUTE,
-    );
-    await editSessionQueue(env.DB, idle.id, () => [queued]);
-
-    const result = await call(current.agent, 'suggest_issues', { sessionId: current.sessionId });
-
-    expect(suggested(result)).toEqual([]);
-  });
+      expect(refusalOf(own)).toBeNull();
+      expect(refusalOf(result)).toBeNull();
+      expect(suggested(own)).toEqual([]);
+      expect(suggested(result)).toEqual([]);
+    },
+  );
 
   test('each suggestion carries its claimants and their agents, how many times it was claimed, and the tough badge after 3 claims that ended without a merged PR', async () => {
     await project(APP);
