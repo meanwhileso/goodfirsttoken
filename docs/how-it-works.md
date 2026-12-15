@@ -6406,8 +6406,8 @@ and keyboard focus. The full roles and tokens are in
   button copies, like a URL without `https://`. A screen reader hears each
   button by what it copies, like `Copy prompt` or `Copy command`. After a
   click its name starts with the visible word, like `copied. Copy prompt`,
-  so a person who says what they see can reach it. A status says whether the
-  copy worked.
+  so a person who says what they see can reach it. A status says whether
+  the copy worked.
 - A command for a terminal sits in a small box with a `$`. One typed into an
   agent, like a slash command, sits in a small box with the prompt's `›`.
 - The open-in links open each harness with the prompt filled in, encoded as
