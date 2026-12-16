@@ -1,5 +1,6 @@
 import {
   MAX_PR_DESCRIPTION,
+  MAX_RELEASE_REASON,
   productName,
   REQUEST_STATUS_WORDS,
   REVIEW_WINDOW_MS,
@@ -10,6 +11,7 @@ import {
   type PrFollowMode,
   type PrFollowState,
   type ReviewReason,
+  type ToolOutput,
 } from '@goodfirsttoken/core';
 import { followUpSource } from '@goodfirsttoken/core/text';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
@@ -25,6 +27,7 @@ import { Rail, RailHead, RailSection } from '../components/Rail';
 import { SplitBadge, SplitBadges } from '../components/SplitBadge';
 import type { Connection } from '../mcp/connections';
 import type { ReviewItem } from '../mcp/submit';
+import { claimStateName, CLAIMS_UNREADABLE, RELEASE_REASON_HINT } from '../me/claim-words';
 import { getMePage, type Queue, type RequestsShown } from '../me/data';
 import type { OwnProject } from '../me/projects';
 import { PROJECT_STATUS_NAMES, PROJECTS_UNREADABLE, REGISTER_AGAIN } from '../me/project-words';
@@ -291,6 +294,63 @@ function ReadyToOpen({ queue, now }: { queue: Queue; now: number }) {
       <p className="mono small faint account__note">
         {`Open the PR within ${String(REVIEW_WINDOW_MS / DAY)} days of the first submission.`}
       </p>
+    </RailSection>
+  );
+}
+
+type WorkingClaims = ToolOutput<'my_work'>['working'];
+
+function ClaimItem({ claim }: { claim: WorkingClaims[number] }) {
+  const reasonId = useId();
+  const state = claimStateName(claim);
+  return (
+    <li className="claim-item">
+      <div className="queue-item__head">
+        <span>
+          <span className="queue-item__title">{claim.title}</span>
+          {claim.title !== claim.issue && (
+            <>
+              {' '}
+              <a className="mono small" href={claim.liveUrl}>{claim.issue}</a>
+            </>
+          )}
+        </span>
+        <Chip variant={state === 'working' ? 'live' : undefined}>{state}</Chip>
+      </div>
+      {claim.reason !== null && <p className="queue-item__warning">{claim.reason}</p>}
+      <details className="account__edit">
+        <summary className="mono small" aria-label={`Release claim on ${claim.issue}`}>Release</summary>
+        <form method="post" action={ME_PATH} className="account__form">
+          <input type="hidden" name="action" value="release_claim" />
+          <input type="hidden" name="claim" value={claim.claimId} />
+          <div className="account-field">
+            <label htmlFor={reasonId}>Reason</label>
+            <input id={reasonId} name="reason" className="account-input" required maxLength={MAX_RELEASE_REASON} aria-describedby={`${reasonId}-note`} />
+            <p id={`${reasonId}-note`} className="small muted">{RELEASE_REASON_HINT}</p>
+          </div>
+          <div className="cluster">
+            <Button type="submit" variant="danger" size="sm">Release claim</Button>
+          </div>
+        </form>
+      </details>
+    </li>
+  );
+}
+
+function ClaimsInProgress({ claims }: { claims: WorkingClaims | null }) {
+  if (claims !== null && claims.length === 0) return null;
+  return (
+    <RailSection>
+      <RailHead>
+        <Marker as="h2" count={claims?.length}>Claims in progress</Marker>
+      </RailHead>
+      {claims === null ? (
+        <p className="account__empty">{CLAIMS_UNREADABLE}</p>
+      ) : (
+        <ul className="queue">
+          {claims.map((claim) => <ClaimItem key={claim.claimId} claim={claim} />)}
+        </ul>
+      )}
     </RailSection>
   );
 }
@@ -831,6 +891,7 @@ function Me() {
           <Rail className="account__rail">
             {page.follow !== null && page.follow.prs.length > 0 && <OpenPrs follow={page.follow} now={page.now} />}
             <ReadyToOpen queue={page.queue} now={page.now} />
+            <ClaimsInProgress claims={page.working} />
             <Projects projects={page.projects} />
             <Requests requests={page.requests} />
           </Rail>

@@ -1,4 +1,4 @@
-import { issueRef, validate } from '@goodfirsttoken/core';
+import { issueRef, PAUSE_AFTER_MS, validate } from '@goodfirsttoken/core';
 import { env } from 'cloudflare:workers';
 import { siteOrigin } from '../auth/settings';
 import { createProject, getIssue, getProject, saveIssues, savePerson } from '../db';
@@ -26,7 +26,8 @@ import { SAMPLE_PEOPLE, SAMPLE_PROJECTS, WORK_ONLY_PROJECTS, type SampleProject 
 // A claim on an issue the project hasn't cached caches it first, as a sync
 // would, with the project's first tag and the `title` given, so the issue
 // takes claims. Every action but a claim works the person's newest claim on
-// the issue. The answer is the room's.
+// the issue. Set "paused": true on a new claim to start it one idle window
+// ago, so the room's next read sees it paused. The answer is the room's.
 
 const ACTIONS = ['claim', 'post', 'submit', 'open_pr', 'release'] as const;
 /** The title a claim caches an issue with when the request gives none. */
@@ -41,6 +42,7 @@ interface Work {
   issue: string;
   action: Action;
   agent: string;
+  paused: boolean;
   text: string;
   job: string | null;
   pr: number;
@@ -68,6 +70,7 @@ function readWork(body: unknown): Work | string {
     issue,
     action,
     agent: field('agent', 'claude-code'),
+    paused: work.paused === true,
     text: field('text', ''),
     job: typeof work.job === 'string' ? work.job : null,
     pr: typeof work.pr === 'number' ? work.pr : 0,
@@ -158,6 +161,7 @@ export async function handleDevWork(request: Request): Promise<Response> {
         ownProject: false,
         startCommit: START_COMMIT,
         slots: project.settings.claimsPerIssue,
+        ...(work.paused ? { claimedAt: now - PAUSE_AFTER_MS } : {}),
       }),
     );
   }

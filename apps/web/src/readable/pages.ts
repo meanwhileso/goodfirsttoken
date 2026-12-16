@@ -35,6 +35,7 @@ import type { Board, LeaderboardPage } from '../leaderboard/load';
 import { formatRate, formatTokens } from '../leaderboard/format';
 import type { LivePage } from '../live/load';
 import { followUpSource } from '@goodfirsttoken/core/text';
+import { claimStateName, CLAIMS_UNREADABLE, RELEASE_REASON_HINT } from '../me/claim-words';
 import type { FollowThroughShown } from '../me/follow';
 import { PROJECT_STATUS_NAMES, PROJECTS_UNREADABLE, REGISTER_AGAIN } from '../me/project-words';
 import { BLOCKED_REQUESTS, REQUEST_STATUS_NAMES, REQUESTS_UNREADABLE, WITHDRAW_BY_AGENT } from '../me/request-words';
@@ -651,6 +652,24 @@ export function meMarkdown(origin: string, page: MePage): string {
     follow !== null && followedPrsMarkdown(follow, page.now),
     '## Submitted work',
     queue,
+    ...(page.working !== null && page.working.length === 0
+      ? []
+      : [
+          '## Claims in progress',
+          page.working === null
+            ? CLAIMS_UNREADABLE
+            : list(
+                page.working.map((claim) => {
+                  const state = claimStateName(claim);
+                  const reason = claim.reason === null ? '' : ` ${text(claim.reason)}`;
+                  const label = claim.title === claim.issue
+                    ? text(claim.issue)
+                    : `${link(claim.issue, claim.liveUrl)}: ${text(claim.title)}`;
+                  return `${label}, ${state}.${reason} Claim ${code(claim.claimId)}.`;
+                }),
+              ),
+          page.working !== null && `To give up a claim, call ${code('release_claim')} with its claim ID and a short reason, or use Release on ${link('this page', `${origin}/me`)}. ${RELEASE_REASON_HINT}`,
+        ]),
     ...(page.projects !== null && page.projects.length === 0
       ? []
       : [

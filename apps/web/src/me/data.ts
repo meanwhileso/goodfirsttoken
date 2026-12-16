@@ -8,7 +8,7 @@ export type { MePage, MePageResult, Queue, RequestsShown } from './page';
 // Runs on the server when /me loads. It answers on its own URL under
 // /_serverFn/ too, which anyone can call, so loadMePage reads the session
 // first, reads nothing for someone signed out, and reads only the signed-in
-// person's own agents, queue, and interests. Any cookie Better Auth set
+// person's own data. Any cookie Better Auth set
 // while it checked the session goes back with the response.
 export const getMePage = createServerFn({ method: 'GET' })
   .validator((params: unknown): NoticeParams => noticeParams(params))
