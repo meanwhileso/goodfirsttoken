@@ -102,7 +102,9 @@ interface Work {
 /**
  * The caller's claim, checked before anything goes to GitHub: it is theirs,
  * they aren't blocked, its project still takes work, and the claim can take
- * `event` now. A claim whose PR merged or closed takes no more work.
+ * `event` now. A claim its room holds as released or expired is refused with
+ * `claim_released` or `claim_expired` even when its project has stopped. A
+ * claim whose PR merged or closed takes no more work.
  */
 async function workOn(caller: Caller, claimId: string, event: ClaimEvent, now: number): Promise<Work | Refusal> {
   const found = await ownClaim(caller, claimId);
@@ -110,12 +112,16 @@ async function workOn(caller: Caller, claimId: string, event: ClaimEvent, now: n
   const donor = await donorOf(caller);
   const blocked = await blockedRefusal(env.DB, donor);
   if (blocked) return blocked;
-  const project = await getProject(env.DB, found.project);
-  const closed = await projectClosedRefusal(env.DB, project, found.project);
-  if (closed || project === null) return closed ?? refusal('project_not_open', `${found.project} is no longer a project.`);
   const snapshot = await issueRoom(env.ISSUE_ROOM, found.issue).snapshot();
   const claim = snapshot.claims.find((held) => held.id === found.id) ?? found;
   const checked = nextClaimState(claim, event, Math.max(now, claim.claimedAt));
+  // An already-ended claim can't be released again, even when its project later stopped.
+  if (!checked.ok && (checked.refusal.code === 'claim_released' || checked.refusal.code === 'claim_expired')) {
+    return checked.refusal;
+  }
+  const project = await getProject(env.DB, found.project);
+  const closed = await projectClosedRefusal(env.DB, project, found.project);
+  if (closed || project === null) return closed ?? refusal('project_not_open', `${found.project} is no longer a project.`);
   if (!checked.ok) return checked.refusal;
   if (claim.pr !== null) {
     const pr = await getPr(env.DB, claim.id);

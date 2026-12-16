@@ -662,7 +662,10 @@ export function meMarkdown(origin: string, page: MePage): string {
                 page.working.map((claim) => {
                   const state = claimStateName(claim);
                   const reason = claim.reason === null ? '' : ` ${text(claim.reason)}`;
-                  return `${link(claim.issue, claim.liveUrl)}: ${text(claim.title)}, ${state}.${reason} Claim ${code(claim.claimId)}.`;
+                  const label = claim.title === claim.issue
+                    ? text(claim.issue)
+                    : `${link(claim.issue, claim.liveUrl)}: ${text(claim.title)}`;
+                  return `${label}, ${state}.${reason} Claim ${code(claim.claimId)}.`;
                 }),
               ),
           page.working !== null && `To give up a claim, call ${code('release_claim')} with its claim ID and a short reason, or use Release on ${link('this page', `${origin}/me`)}. ${RELEASE_REASON_HINT}`,

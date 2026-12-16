@@ -2873,10 +2873,11 @@ the donor's tools use the one rule, so they agree.
   `exclude`, the picks waiting in the session's queue and in the donor's
   other sessions that still have budget, the issues the donor holds a slot
   on, which `start_session` offers to resume, and the projects where the
-  donor reached the open-PR cap. A session with an `until_limit` budget
-  hides its picks only while it called `suggest_issues` or `claim_issue`
-  in the last 24 hours. An issue two projects keep counts once, for the
-  project a claim would go to.
+  donor reached the open-PR cap. A session with an issues or `until_limit`
+  budget hides its picks from other sessions for 24 hours after it starts
+  or last calls `suggest_issues` or `claim_issue`. A session with a time
+  budget hides its picks until its budget runs out. An issue two projects
+  keep counts once, for the project a claim would go to.
 - Its answer names each project it left out for the open-PR cap that had
   issues waiting, under `atCap`: the project, the donor's open PRs there,
   the cap, and those PRs' links, oldest first. So an empty list says why,
@@ -3106,9 +3107,9 @@ a donor's work.
   with `donor_blocked`. It refuses a claim whose project isn't approved, is
   paused, or is on the do-not-list with `project_not_open`, as claiming
   does, and one the sync delisted, approved or paused, with the reason the
-  sync gave, as `my_work` gives it. It refuses a claim its room holds as
-  released or expired with
-  `claim_released` or `claim_expired`, and a claim whose PR the PRs table
+  sync gave, as `my_work` gives it. A claim its room holds as released or
+  expired is refused with `claim_released` or `claim_expired` even when
+  its project has stopped, and a claim whose PR the PRs table
   shows merged or closed with `pr_closed`, which says which, and for a PR
   closed without merging, that the issue takes claims again while it is
   open and tagged. None of these makes a call to GitHub. A claim whose PR
@@ -3531,13 +3532,14 @@ empty. It never holds the agent's summary.
   field starts empty again.
 
 **Claims in progress** uses the same list as `my_work`. It shows the
-person's working and paused claims, with paused claims first. Each claim
-links to its issue's live page. When a claim can't resume, the list marks
-it as release only and says why. To give up a claim, choose Release and
-enter a short reason. The form uses the same reason and ownership checks
-as `release_claim`. Once released, the claim leaves the list and stops
-holding a slot. The reason may appear in the public feed. The do-not-list
-hides events for the projects or issue repos it covers. The `/me.md` list
+person's working and paused claims, with paused claims first. Claims
+with an issue title link to the issue's live page. When a claim can't
+resume, the list marks it as release only and says why. To give up a
+claim, choose Release and enter a short reason. The form uses the same
+reason and ownership checks as `release_claim`. Once released, the
+claim leaves the list and stops holding a slot. The form says
+"Your reason may appear in the public feed." The do-not-list hides
+events for the projects or issue repos it covers. The `/me.md` list
 gives agents the claim IDs for `release_claim`.
 
 **Your projects** come after Claims in progress and before your requests.
@@ -4687,10 +4689,11 @@ inputs, outputs, and descriptions defined here: the donor's fifteen, under
 - `suggest_issues` returns at most 3 issues, and takes the ones already
   shown to leave out. It also leaves out the picks queued in the donor's
   other sessions that still have budget, so two sessions at once split
-  the work. A session with an `until_limit` budget hides its picks only
-  while it called `suggest_issues` or `claim_issue` in the last 24 hours,
-  so an abandoned one stops hiding them. Two suggests that land before
-  either session queues or claims anything can still offer the same issue.
+  the work. A session with an issues or `until_limit` budget hides its
+  picks from other sessions for 24 hours after it starts or last calls
+  `suggest_issues` or `claim_issue`. A session with a time budget hides its
+  picks until its budget runs out. Two suggests that land before either
+  session queues or claims anything can still offer the same issue.
 - `claim_issue` takes an issue, or none to claim the next pick waiting in
   the session, a `queue` of up to 20 picks, and `claConfirmed`, the
   `https` link of the project's CLA that the donor confirmed they signed,

@@ -307,8 +307,13 @@ function ClaimItem({ claim }: { claim: WorkingClaims[number] }) {
     <li className="claim-item">
       <div className="queue-item__head">
         <span>
-          <span className="queue-item__title">{claim.title}</span>{' '}
-          <a className="mono small" href={claim.liveUrl}>{claim.issue}</a>
+          <span className="queue-item__title">{claim.title}</span>
+          {claim.title !== claim.issue && (
+            <>
+              {' '}
+              <a className="mono small" href={claim.liveUrl}>{claim.issue}</a>
+            </>
+          )}
         </span>
         <Chip variant={state === 'working' ? 'live' : undefined}>{state}</Chip>
       </div>

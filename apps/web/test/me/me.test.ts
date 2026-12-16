@@ -216,9 +216,11 @@ describe('claims in progress on /me', () => {
     expect(html).toContain(`name="claim" value="${paused}"`);
     expect(html).toContain(`name="claim" value="${active}"`);
     expect(html).not.toContain(others);
+    const freshUrl = `${ORIGIN}/${fresh.replace('#', '/issues/')}`;
+    expect(html).toContain(`<a class="mono small" href="${freshUrl}">${fresh}</a>`);
     const markdown = await (await browser.fetch('/me.md')).text();
     expect(markdown).toContain(`[${stale}](${ORIGIN}/${stale.replace('#', '/issues/')}): Old rewrite, paused`);
-    expect(markdown).toContain(`[${fresh}](${ORIGIN}/${fresh.replace('#', '/issues/')}): New rewrite, working`);
+    expect(markdown).toContain(`[${fresh}](${freshUrl}): New rewrite, working`);
     expect(markdown).not.toContain(other);
   });
 
@@ -236,7 +238,7 @@ describe('claims in progress on /me', () => {
       visibleInFeed: true,
     },
   ])('shows claims on a $status project as release only, with the reason, and still lets the donor release them', async ({
-    reason, stop, visibleInFeed,
+    status, reason, stop, visibleInFeed,
   }) => {
     await project({ tags: ['help wanted'], prMode: 'reviewed' });
     const issue = await tagged();
@@ -264,6 +266,12 @@ describe('claims in progress on /me', () => {
       markdownReason: true,
       markdownHint: true,
     });
+    if (status === 'delisted') {
+      const issueUrl = `${ORIGIN}/${issue.replace('#', '/issues/')}`;
+      expect(html).toContain(`<span class="queue-item__title">${issue}</span>`);
+      expect(html.includes(`href="${issueUrl}"`)).toBe(false);
+      expect(markdown).toContain(`- ${issue}, release only.`);
+    }
 
     const releaseReason = 'The project stopped taking work.';
     const done = await back(browser, await browser.post('/me', release(claim, releaseReason)));
@@ -536,6 +544,59 @@ describe('Open PR on /me', () => {
     expect(await clearance(claimId)).toBeNull();
   });
 
+  test.each([
+    {
+      kind: 'do-not-listed',
+      stop: () => addToDoNotList(env.DB, { repo: APP, reason: null, addedBy: maintainer.githubId }, Date.now()),
+    },
+    {
+      kind: 'delisted',
+      stop: () => setDelisted(env.DB, APP, delistedReason(APP, 'archived'), Date.now()),
+    },
+  ])('a released claim on a $kind project is refused without suggesting claiming again', async ({ stop }) => {
+    await project({ tags: ['help wanted'], prMode: 'reviewed' });
+    const issue = await tagged();
+    const priya = await agentOf('priya');
+    const claimId = await submitted(priya, issue);
+    const browser = await site('priya');
+    await stop();
+    await tool(priya, 'release_claim', { claimId, reason: 'Project stopped' });
+
+    const answer = await back(browser, await browser.post('/me', openPr(claimId)));
+
+    expect(shown(answer)).toContain(
+      'No PR opened. The claim was released, so this work can&#x27;t open as a PR. The project no longer takes work through Good First Token. Pick another issue.',
+    );
+    expect(shown(answer)).not.toContain('claim the issue again');
+    expect(shown(answer)).not.toContain('release_claim');
+    expect(await clearance(claimId)).toBeNull();
+  });
+
+  test('an expired claim on a stopped project is refused on /me without suggesting claiming again', async () => {
+    await project({ tags: ['help wanted'], prMode: 'reviewed' });
+    const issue = await tagged();
+    let claimId: string;
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(Date.now() - REVIEW_WINDOW_MS - 60_000);
+      const priya = await agentOf('priya');
+      claimId = await submitted(priya, issue);
+    } finally {
+      vi.useRealTimers();
+    }
+    const browser = await site('priya');
+    await addToDoNotList(env.DB, { repo: APP, reason: null, addedBy: maintainer.githubId }, Date.now());
+
+    const answer = await back(browser, await browser.post('/me', openPr(claimId)));
+
+    expect(shown(answer)).toContain(
+      'No PR opened. The claim expired before its PR opened. The project no longer takes work through Good First Token. Pick another issue.',
+    );
+    expect(shown(answer)).not.toContain('claim the issue again');
+    expect(shown(answer)).not.toContain('release_claim');
+    expect(await clearance(claimId)).toBeNull();
+  });
+
   test('work in a project paused since the page loaded is refused with what the person can do, and clears nothing', async () => {
     await project({ tags: ['help wanted'], prMode: 'reviewed' });
     const issue = await tagged();
@@ -557,10 +618,14 @@ describe('Open PR on /me', () => {
     expect(codes.length).toBeGreaterThan(0);
     const toolNames = Object.keys(tools);
     for (const code of codes) {
-      const words = openPrRefusalText({ code });
-      expect(words, `no words on /me for ${code}`).toMatch(/\S/);
-      for (const name of toolNames) expect(words, `the words for ${code} name ${name}`).not.toContain(name);
+      for (const projectStopped of [false, true]) {
+        const words = openPrRefusalText({ code }, { projectStopped });
+        expect(words, `no words on /me for ${code}`).toMatch(/\S/);
+        for (const name of toolNames) expect(words, `the words for ${code} name ${name}`).not.toContain(name);
+      }
     }
+    expect(openPrRefusalText({ code: 'claim_released' }, { projectStopped: true })).not.toContain('claim the issue again');
+    expect(openPrRefusalText({ code: 'claim_expired' }, { projectStopped: true })).not.toContain('claim the issue again');
   });
 });
 
