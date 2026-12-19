@@ -11,6 +11,7 @@ import {
   type RemovalRequest,
   type RefusalCode,
   type ToolInput,
+  type ToolOutputInput,
   type ToolRefusal,
   type ToolResult,
 } from '@goodfirsttoken/core';
@@ -85,7 +86,7 @@ function picksOurTag(tags: readonly string[] | undefined): boolean {
 
 type IssueRepoCheck =
   | { ok: true; issueRepo: string | null; issueRepoId: number | undefined }
-  | { ok: false; answer: Answer };
+  | { ok: false; refusal: Refusal };
 
 /**
  * Checks where a project's tagged issues will live. Issues in another repo
@@ -104,10 +105,10 @@ async function checkIssueRepo(caller: Caller, repo: string, issueRepo: string | 
   } catch (error) {
     if (!(error instanceof PermissionRefused)) throw error;
     const message = `Only an admin or maintainer of ${issueRepo} on GitHub can keep this project's issues there.`;
-    return { ok: false, answer: refuse(error.code, message) };
+    return { ok: false, refusal: { code: error.code, message } };
   }
   const problem = whyNotIssueRepo(repoFacts(found));
-  if (problem !== null) return { ok: false, answer: refuse('repo_not_eligible', problem) };
+  if (problem !== null) return { ok: false, refusal: { code: 'repo_not_eligible', message: problem } };
   const named = found.full_name;
   if (named.toLowerCase() === repo.toLowerCase()) return { ok: true, issueRepo: null, issueRepoId: undefined };
   return { ok: true, issueRepo: named, issueRepoId: found.id };
@@ -123,7 +124,7 @@ async function labelsFor(
   repo: string,
   tags: readonly string[] | undefined,
   tool: string,
-): Promise<string[] | Refusal> {
+): Promise<string[] | (Refusal & { githubMessage: string })> {
   if (!picksOurTag(tags)) return [];
   try {
     return (await createOurLabel(token, repo)) ? [OUR_LABEL.name] : [];
@@ -131,22 +132,28 @@ async function labelsFor(
     if (!(error instanceof GitHubError) || error.status === 401) throw error;
     return {
       code: 'label_not_created',
+      githubMessage: error.message,
       message: `GitHub refused to create the ${OUR_LABEL.name} label in ${repo} with your token (${String(error.status)}: ${error.message}). Nothing was saved. Create the label in the repo on GitHub, or pick another tag, then call ${tool} again.`,
     };
   }
 }
 
-function registered(project: ProjectRecord, createdLabels: string[]): Answer {
-  return answer(
-    toolResult('register_project', {
-      repo: project.repo,
-      saved: true,
-      status: project.status,
-      settings: project.settings,
-      reasons: [],
-      createdLabels,
-    }),
-  );
+// The output schema leaves out noLabels, which only the form needs.
+type Registration = ToolOutputInput<'register_project'> & { noLabels?: boolean };
+
+// Keep the facts the site needs alongside the tool's refusal. Only its code
+// and message go to the agent.
+type RegistrationRefusal = Refusal & { project?: ProjectRecord; githubMessage?: string; issueRepo?: boolean };
+
+function registered(project: ProjectRecord, createdLabels: string[]): Registration {
+  return {
+    repo: project.repo,
+    saved: true,
+    status: project.status,
+    settings: project.settings,
+    reasons: [],
+    createdLabels,
+  };
 }
 
 /**
@@ -157,11 +164,17 @@ function registeredAlready(project: ProjectRecord): boolean {
   return project.source === 'registered' && project.status !== 'rejected';
 }
 
-function alreadyRegistered(project: ProjectRecord): Answer {
-  return refuse(
-    'already_registered',
-    `${project.repo} is already registered, and is ${project.status}. See it with project_status, and change its settings with update_project.`,
-  );
+function alreadyRegistered(project: ProjectRecord): RegistrationRefusal {
+  return {
+    code: 'already_registered',
+    message: `${project.repo} is already registered, and is ${project.status}. See it with project_status, and change its settings with update_project.`,
+    project,
+  };
+}
+
+/** After registeredAlready, only policy listings and rejected registrations remain. */
+function replaces(project: ProjectRecord): 'listing' | 'rejected' {
+  return project.source === 'policy' ? 'listing' : 'rejected';
 }
 
 /** How many times a registration tries again when the repo became a project while it ran. */
@@ -172,11 +185,21 @@ export async function registerProject(
   input: ToolInput<'register_project'>,
   now: number,
 ): Promise<Answer> {
+  const result = await registerProjectAs(caller, input, now);
+  return answer('code' in result ? toolRefusal(result) : toolResult('register_project', result));
+}
+
+/** The proposal and save shared by register_project and the form on /maintainers/add. */
+export async function registerProjectAs(
+  caller: Caller,
+  input: ToolInput<'register_project'>,
+  now: number,
+): Promise<Registration | RegistrationRefusal> {
   const found = await requirePermission(caller, 'manage_project', { repo: input.repo, takesName: true });
   const facts = repoFacts(found);
   const token = await tokenOf(caller);
   const problem = whyNotEligible(facts);
-  if (problem !== null) return refuse('repo_not_eligible', problem);
+  if (problem !== null) return { code: 'repo_not_eligible', message: problem };
   const repo = facts.fullName;
 
   const existing = await getProject(env.DB, repo);
@@ -190,18 +213,19 @@ export async function registerProject(
       docs,
       checked,
     );
-    return answer(
-      toolResult('register_project', { repo, saved: false, status: null, settings, reasons, createdLabels: [] }),
-    );
+    return {
+      repo, saved: false, status: null, settings, reasons, createdLabels: [], noLabels: labels.length === 0,
+      replaces: existing === null ? null : replaces(existing),
+    };
   }
 
   const place = await checkIssueRepo(caller, repo, input.settings.issueRepo);
-  if (!place.ok) return place.answer;
+  if (!place.ok) return { ...place.refusal, issueRepo: true };
   const settings: ProjectSettings = { ...input.settings, issueRepo: place.issueRepo };
   // GitHub's IDs for both repos, from the reads that checked them.
   const repoIds = { repo: found.id, issueRepo: place.issueRepoId ?? found.id };
   const created = await labelsFor(token, place.issueRepo ?? repo, settings.tags, 'register_project');
-  if (!Array.isArray(created)) return answer(toolRefusal(created));
+  if (!Array.isArray(created)) return created;
 
   for (let attempt = 0; attempt < REGISTER_ATTEMPTS; attempt++) {
     const current = attempt === 0 ? existing : await getProject(env.DB, repo);
@@ -213,7 +237,7 @@ export async function registerProject(
         now,
       );
       if (project !== null) return registered(project, created);
-    } else if (current.source === 'registered') {
+    } else if (replaces(current) === 'rejected') {
       const project = await reopenRegistration(env.DB, current.repo, settings, caller.githubId, now, repoIds);
       if (project !== null) return registered(project, created);
     } else {
@@ -245,7 +269,7 @@ export async function updateProject(caller: Caller, input: ToolInput<'update_pro
   // Every change to a project whose issues live in another repo needs that
   // repo too, since its settings decide which of the repo's issues agents get.
   const place = await checkIssueRepo(caller, project.repo, checked.value.issueRepo);
-  if (!place.ok) return place.answer;
+  if (!place.ok) return answer(toolRefusal(place.refusal));
   const patch =
     input.settings.issueRepo === undefined ? input.settings : { ...input.settings, issueRepo: place.issueRepo };
   // The label goes where the issues will live, when the change picks the tag or moves the issues.
@@ -403,7 +427,7 @@ export async function pauseProject(caller: Caller, input: ToolInput<'pause_proje
       // A resume makes the issue repo's issues claimable again, so it needs
       // that repo too. A pause only stops work, so it needs the code repo alone.
       const place = await checkIssueRepo(caller, project.repo, project.settings.issueRepo);
-      if (!place.ok) return place.answer;
+      if (!place.ok) return answer(toolRefusal(place.refusal));
       change = statusBeforePause(await statusHistory(env.DB, project.repo));
     }
     const updated = await setProjectStatusFrom(env.DB, project, { ...change, changedBy: caller.githubId }, now);

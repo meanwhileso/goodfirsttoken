@@ -73,6 +73,34 @@ test('local state survives a restart, and pnpm seed resets it to the sample data
   expect(afterSeed).not.toContain('kept');
 });
 
+test('registration fixtures survive a reused server without resetting unrelated repos', async () => {
+  const server = await start();
+  const url = `${server.webUrl}/_fake/registration`;
+  const repo = 'sample-owner/tiny-lib';
+  server.fake.createRepo(repo);
+  server.fake.commitFiles(repo, { 'kept.md': 'Local work' }, 'sample-owner');
+  const kept = structuredClone(server.fake.state.repos[repo]);
+  const prepare = async () => {
+    const response = await fetch(url, { method: 'POST' });
+    expect(response.status).toBe(200);
+    return (await response.json() as { prefix: string }).prefix;
+  };
+
+  const first = await prepare();
+  const second = await prepare();
+  expect(first).not.toBe(second);
+  expect((await fetch(`${server.apiUrl}/repos/${first}expired`)).status).toBe(401);
+  expect((await fetch(`${server.apiUrl}/repos/${second}tiny-lib`)).status).toBe(200);
+  await fetch(url, { method: 'DELETE', body: first });
+  expect((await fetch(`${server.apiUrl}/repos/${first}tiny-lib`)).status).toBe(404);
+  expect((await fetch(`${server.apiUrl}/repos/${second}tiny-lib`)).status).toBe(200);
+  expect(server.fake.state.repos[repo]).toEqual(kept);
+
+  await fetch(`${server.webUrl}/_fake/reset`, { method: 'POST' });
+  const afterReset = await prepare();
+  expect((await fetch(`${server.apiUrl}/repos/${afterReset}no-pulls`)).status).toBe(200);
+});
+
 test('pnpm seed with no fake running removes the saved state, so the next start is sample data', async () => {
   const statePath = tempState();
   const first = await start(statePath);

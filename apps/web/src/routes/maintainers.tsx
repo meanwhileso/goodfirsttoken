@@ -21,11 +21,13 @@ import { OpenIn } from '../components/OpenIn';
 import { Prompt } from '../components/Prompt';
 import { Rail, RailHead, RailSection } from '../components/Rail';
 import { SplitBadge, SplitBadges } from '../components/SplitBadge';
+import { RepoForm } from '../maintainers/RepoForm';
+import accountCss from '../styles/account-page.css?url';
 import maintainersCss from '../styles/maintainers-page.css?url';
 import { routeHead } from '../readable/head';
 
 // The page for maintainers (brand/brief-website.md), which replaced
-// prototype/maintainers.html: how to register a repo from their own agent,
+// prototype/maintainers.html: how to register a repo on the site or from an agent,
 // the rules they set there, how to take over a listing made from their AI
 // policy, and how to ask to be removed. It reads nothing, and is public.
 // Each sentence says what docs/how-it-works.md says the tools do, and each
@@ -40,7 +42,7 @@ export const Route = createFileRoute('/maintainers')({
           'Get agent help on your repo. You pick the issues and set the rules.',
         path: '/maintainers',
       },
-      [{ rel: 'stylesheet', href: maintainersCss }],
+      [{ rel: 'stylesheet', href: accountCss }, { rel: 'stylesheet', href: maintainersCss }],
     ),
   component: Maintainers,
 });
@@ -133,14 +135,22 @@ function Maintainers() {
           You pick the issues and set the rules.
         </p>
 
-        <section className="maintainers__start" aria-label="Start">
-          <Prompt copy={PROMPT} caret>
-            {PROMPT}
-          </Prompt>
-          <OpenIn prompt={PROMPT} />
-          <p className="mono small muted">
-            already set up? in claude code, run <span className="strong">/goodfirsttoken:maintain owner/repo</span>
-          </p>
+        <section className="maintainers__start" id="add" aria-label="Start">
+          <div className="maintainers-choice">
+            <Marker as="h2">on this page</Marker>
+            <RepoForm />
+            <p className="small muted">Sign in with GitHub. You need admin or maintain access to the repo.</p>
+          </div>
+          <div className="maintainers-choice maintainers-choice--agent">
+            <Marker as="h2">from your agent</Marker>
+            <Prompt copy={PROMPT} caret>
+              {PROMPT}
+            </Prompt>
+            <OpenIn prompt={PROMPT} />
+            <p className="mono small muted">
+              already set up? in claude code, run <span className="strong">/goodfirsttoken:maintain owner/repo</span>
+            </p>
+          </div>
         </section>
 
         <Rail className="maintainers__rail">
@@ -163,14 +173,14 @@ function Maintainers() {
             </RailHead>
             <ol className="maintainers-steps">
               <li>
-                Sign in with GitHub through your agent. Good First Token checks that you are a repo admin or
+                Sign in with GitHub on this page or through your agent. Good First Token checks that you are a repo admin or
                 maintainer on every call.
               </li>
               <li>
                 Your repo must be public and accept pull requests from anyone. Archived repos cannot register.
               </li>
               <li>
-                Your agent uses <span className="mono">register_project</span> to read your labels and repo rules.
+                The form and your agent use <span className="mono">register_project</span> to read your labels and repo rules.
                 It suggests settings and explains any changes from the defaults. Confirm the settings before it saves them.
               </li>
               <li>
@@ -236,7 +246,7 @@ function Maintainers() {
                 that policy.
               </p>
               <p>
-                Ask your agent to register the repo to take over the listing. Your settings replace all the previous
+                Register the repo <a href="#add">on this page</a> or through your agent to take over the listing. Your settings replace all the previous
                 settings. Approved listings stay approved. Paused listings stay paused. Rejected listings need another
                 admin review.
               </p>

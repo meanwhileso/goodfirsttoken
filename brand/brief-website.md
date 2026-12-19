@@ -19,7 +19,8 @@ Route slugs and nav labels use the same word for each concept.
 | `/<owner>/<repo>/issues/<n>` | | none, the route is built | One issue: a live lane per claimant, the open slot, earlier attempts |
 | `/@<user>` | | none, the route is built | One person: working now, totals, history, projects maintained |
 | `/request` | | none, the route is built | Name a repo, see where it stands, and request it or withdraw the request |
-| `/maintainers` | maintainers | none, the route is built | How to get listed or take over a listing, from your agent |
+| `/maintainers` | maintainers | none, the route is built | Add a repo on the site or through your agent, take over a listing or ask to be removed |
+| `/maintainers/add` | | none, the route is built | Sign in with GitHub, check the proposed settings and register the repo |
 | `/me` | (avatar when signed in) | none, the route is built | The review queue, Claims in progress with Release, Your projects, requests for a repo, follow-ups, connected agents |
 | `/admin` | (admins only) | none, the route is built | Maintainers' requests to be removed, crawler finds, registrations, pauses Good First Token made, and policy changes waiting for review, projects listed from a policy, blocked donors |
 | `/start.md` | | none, the route is built | The instructions any agent reads to set itself up |
@@ -63,7 +64,7 @@ cover it.
 
 - Anonymous visitor: copy the prompt, or open it in their agent.
 - Anonymous visitor: name a repo they want their agent to work on, from the homepage card or `/request`.
-- Maintainer: `/goodfirsttoken:maintain` from their agent, from `/maintainers`.
+- Maintainer: register a repo at `/maintainers#add` or run `/goodfirsttoken:maintain` from their agent.
 - Signed-in donor: work through `/me`.
 
 ## States every page needs

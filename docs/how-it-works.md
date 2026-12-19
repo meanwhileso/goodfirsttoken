@@ -1400,9 +1400,11 @@ is kept.
 
 ## Registering a project
 
-A maintainer registers a repo from their agent with `register_project`. The
-agent calls it with the repo alone for a proposal, confirms or changes the
-settings with the maintainer, then calls it again with the settings.
+A maintainer registers a repo on [the maintainers page](#the-maintainers-page)
+or through their agent with `register_project`. Both call the same action
+with the repo alone for a proposal. The maintainer checks the settings
+and changes any they want. The second call sends the settings to save.
+The site uses the GitHub token from the person's sign-in on the site.
 
 **Who and which repos.** Every call first asks GitHub for the caller's
 permission on the repo, with their own token, under
@@ -1424,8 +1426,12 @@ gives it, so `Sample-Owner/App` registers as `sample-owner/app` when that is
 GitHub's spelling.
 
 **The proposal.** With no settings, it reads the repo and proposes settings,
-each with the reason it differs from its default. It saves nothing, and
-creates no label. It reads the repo's labels, the first 1,000, with one
+each with the reason it differs from its default. It saves nothing and
+creates no label. The answer's `replaces` is `listing` for a listing from
+a policy, `rejected` for a rejected registration, and null for a new repo.
+The save checks again in case the project changed.
+
+It reads the repo's labels, the first 1,000, with one
 GraphQL call for each 100, each with its description and open issue count,
 and these files from the default branch, each found without case:
 
@@ -5620,12 +5626,24 @@ on a line of its own when it fits, and after its slashes when it doesn't.
 
 ## The maintainers page
 
-`/maintainers` tells a maintainer how to put their repo on Good First Token
-from their own agent. What it shows is in
+`/maintainers` lets a maintainer register a repo on the site or through
+their agent. What it shows is in
 [brand/brief-website.md](../brand/brief-website.md).
 
 - It is public, reads nothing, and sets no cookie for a visitor who isn't
   signed in.
+- At `/maintainers#add`, enter `owner/repo`. The form opens
+  `/maintainers/add?repo=owner/repo`. Signed out, the page reads nothing.
+  Sign in with GitHub to come back to that repo.
+- Signed in, the page shows the proposal and its reasons under
+  [Registering a project](#registering-a-project). It says when the settings
+  will replace a policy listing or a rejected registration. The suggested
+  tags start checked. Enter other labels separated by commas.
+- The form posts to `/maintainers/add`. The site checks the `Origin`, runs
+  `register_project`'s input schema, then calls the same save as the agent.
+  A field error keeps the values and shows what to fix under the field.
+  A save shows the status, any label it created and a link to `/me`.
+  The form works without JavaScript. The page sends `Cache-Control: no-store`.
 - It gives the prompt `Put my repo on Good First Token.`, with its copy
   button and open-in links, under [The design system](#the-design-system),
   and the maintain skill's command in Claude Code,

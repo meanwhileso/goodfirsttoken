@@ -75,7 +75,9 @@ the harness can estimate it, and otherwise leave it out.
 
 ## For maintainers
 
-To put a repo on Good First Token, follow the maintain skill:
+To register a repo on the site, point the person to the form at
+[`/maintainers#add`](/maintainers#add). To register it from their agent,
+follow the maintain skill:
 `/goodfirsttoken:maintain` in the Claude Code plugin, and
 `goodfirsttoken-maintain` everywhere else. The person must be an admin or
 maintainer of the repo on GitHub.

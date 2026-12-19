@@ -2,7 +2,8 @@
 // Node only. The API is under /api on the same port, so one server stands
 // in for both github.com and api.github.com.
 //
-// Four routes exist only on the fake, for tests and `pnpm seed`:
+// These routes exist only on the fake, for tests and `pnpm seed`:
+//   POST and DELETE /_fake/registration  start and end one run's registration fixtures
 //   GET  /_fake/health   the fake's base URLs
 //   GET  /_fake/calls    every call so far, with whose token made it
 //   POST /_fake/reset    back to the sample data
@@ -17,6 +18,7 @@ import type { AddressInfo } from 'node:net';
 import { dirname } from 'node:path';
 import { createGitHubFake, type FakeState, type GitHubFake } from './index.ts';
 import { LOCAL_PORT } from './local.ts';
+import { registrationFixtures } from './registration.ts';
 
 export interface ServerOptions {
   // 0 picks a free port.
@@ -64,6 +66,7 @@ async function send(res: ServerResponse, response: Response): Promise<void> {
 
 export async function startGitHubFakeServer(options: ServerOptions = {}): Promise<RunningFake> {
   let fake: GitHubFake | null = null;
+  let registration = registrationFixtures();
   const save = () => {
     if (!options.statePath || !fake) return;
     mkdirSync(dirname(options.statePath), { recursive: true });
@@ -90,10 +93,17 @@ export async function startGitHubFakeServer(options: ServerOptions = {}): Promis
         }
       } else if (path === '/_fake/reset' && request.method === 'POST') {
         fake.reset();
+        registration = registrationFixtures();
+        save();
+        await send(res, Response.json({ ok: true }));
+      } else if (path === '/_fake/registration' && request.method === 'POST') {
+        await send(res, Response.json(registration.start(fake)));
+      } else if (path === '/_fake/registration' && request.method === 'DELETE') {
+        registration.stop(fake, await request.text());
         save();
         await send(res, Response.json({ ok: true }));
       } else {
-        await send(res, await fake.fetch(request));
+        await send(res, registration.refusal(request.method, path) ?? await fake.fetch(request));
         if (request.method !== 'GET' && request.method !== 'HEAD') save();
       }
     })().catch((error: unknown) => {

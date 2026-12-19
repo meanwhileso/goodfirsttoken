@@ -184,6 +184,22 @@ describe('register_project, with the model deciding', () => {
 });
 
 describe('a repo with no labels', () => {
+  test('the proposal explains the fallback and when it will create goodfirsttoken', async () => {
+    const repo = github.state.repos[HARBOR];
+    if (!repo) throw new Error('missing sample repo');
+    repo.labels = [];
+
+    const proposal = await propose();
+    expect(proposal.structuredContent?.settings?.tags).toEqual(['goodfirsttoken']);
+    expect(proposal.structuredContent).not.toHaveProperty('noLabels');
+    expect(tagReason(proposal)).toContain('read by name, since the repo has no labels to check');
+    expect(proposal.content[0]?.text).toContain('creates goodfirsttoken if you keep it');
+
+    restore();
+    restore = setEnv({ MODEL_DAILY_BUDGET_USD: '20', ANTHROPIC_API_KEY: '' });
+    expect(tagReason(await propose())).toContain('read by name, since the model reader has no key');
+  });
+
   test('makes no call, and takes none of the limits', async () => {
     expect(await checkLabels(db, { caller: MAINTAINER_ID, repo: HARBOR, labels: [], now: Date.now() })).toEqual({ fallback: 'the repo has no labels to check' });
     expect(checks()).toBe(0);

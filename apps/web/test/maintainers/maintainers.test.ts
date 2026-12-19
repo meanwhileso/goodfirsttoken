@@ -43,7 +43,7 @@ test('/maintainers answers anyone, sets no cookie, and says how to register, tak
   expect(html).toContain('https://github.com/meanwhileso/goodfirsttoken/blob/main/skills/goodfirsttoken-maintain/SKILL.md');
   // Registering, taking over a listing, and asking to be removed.
   expect(html).toContain('register_project</span> to read your labels and repo rules.');
-  expect(html).toContain('Ask your agent to register the repo to take over the listing.');
+  expect(html).toContain('Register the repo <a href="#add">on this page</a> or through your agent to take over the listing.');
   expect(html).toContain('request_removal');
   expect(html).toContain('withdraw: true');
 });

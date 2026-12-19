@@ -100,6 +100,8 @@ export const registerProject = defineTool({
     repo: repoName,
     /** False for a proposal. Nothing is saved until the settings come back. */
     saved: z.boolean(),
+    /** What saving a proposal would replace, or null for a new repo or a completed save. */
+    replaces: z.enum(['listing', 'rejected']).nullable().default(null),
     /**
      * The status once saved: `pending` for a new registration or one
      * registered again, or the status a listing made from a policy keeps when
@@ -121,6 +123,8 @@ export const registerProject = defineTool({
         )
       : lines(
           `Proposed settings for ${out.repo}. Nothing is saved yet.`,
+          out.replaces === 'listing' && "Your settings will replace the policy listing's settings.",
+          out.replaces === 'rejected' && 'Registering again sends this rejected repo back for review.',
           renderSettings(out.settings, out.reasons),
           'Confirm or change them with the maintainer, then call register_project again with the settings.',
         ),
