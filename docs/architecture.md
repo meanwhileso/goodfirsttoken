@@ -2760,9 +2760,10 @@ The rules are in [how-it-works.md](how-it-works.md#the-issue-page).
     part, so no project page can be it, and nothing under it is the
     site's. `admin` is reserved all the same, like every owner named for a
     page of the site's own.
-  - `/maintainers/add` opens the registration form. TanStack Router matches it
-    ahead of the project page for a repo named `maintainers/add`. Other
-    repo names under `maintainers` still reach the project page.
+  - `/maintainers/add` opens the registration form. TanStack Router
+    matches it ahead of the project page for a repo named
+    `maintainers/add`. Other repo names under `maintainers` still reach
+    the project page.
   - `/dev/seed` and `/dev/work` are routes of their own, which TanStack
     Router matches ahead of `/$owner/$repo/`. They exist in every
     environment, and answer `404` outside development, so `dev` is
@@ -4394,7 +4395,8 @@ and Playwright run it as a local HTTP server.
 - **Registration tests.** `POST /_fake/registration` gives one Playwright
   run its own repos and GitHub refusals. It runs after the skills tests,
   which may reset a reused fake. `DELETE /_fake/registration` takes the
-  prefix from the response and removes just that run's repos by name and ID.
+  prefix from the response and removes just that run's repos by name
+  and ID.
 - **It behaves like GitHub where the app depends on it.** Writes need push
   access. A fork belongs to whoever's token made it, and forking again
   returns the same fork. GitHub makes a new fork in the background, so for

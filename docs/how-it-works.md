@@ -1400,8 +1400,9 @@ is kept.
 
 ## Registering a project
 
-A maintainer registers a repo on [the maintainers page](#the-maintainers-page)
-or through their agent with `register_project`. Both call the same action
+A maintainer registers a repo on
+[the maintainers page](#the-maintainers-page) or through their agent
+with `register_project`. Both call the same action
 with the repo alone for a proposal. The maintainer checks the settings
 and changes any they want. The second call sends the settings to save.
 The site uses the GitHub token from the person's sign-in on the site.
@@ -5636,14 +5637,15 @@ their agent. What it shows is in
   `/maintainers/add?repo=owner/repo`. Signed out, the page reads nothing.
   Sign in with GitHub to come back to that repo.
 - Signed in, the page shows the proposal and its reasons under
-  [Registering a project](#registering-a-project). It says when the settings
-  will replace a policy listing or a rejected registration. The suggested
-  tags start checked. Enter other labels separated by commas.
+  [Registering a project](#registering-a-project). It says when the
+  settings will replace a policy listing or a rejected registration.
+  The suggested tags start checked. Enter other labels separated by commas.
 - The form posts to `/maintainers/add`. The site checks the `Origin`, runs
   `register_project`'s input schema, then calls the same save as the agent.
   A field error keeps the values and shows what to fix under the field.
   A save shows the status, any label it created and a link to `/me`.
-  The form works without JavaScript. The page sends `Cache-Control: no-store`.
+  The form works without JavaScript. The page sends
+  `Cache-Control: no-store`.
 - It gives the prompt `Put my repo on Good First Token.`, with its copy
   button and open-in links, under [The design system](#the-design-system),
   and the maintain skill's command in Claude Code,
