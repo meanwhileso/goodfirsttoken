@@ -782,6 +782,30 @@ describe('follow-up states', () => {
     expect((next.structuredContent?.followUps as { comment: string; state: string }[]).map((f) => [f.comment, f.state])).toEqual(order);
   });
 
+  test('a follow-up settled with no fix stays settled when its PR is read again, and one read after the settle still lists', async () => {
+    await project();
+    const priya = await donor('priya');
+    const { claimId, pr } = await openedPr(priya);
+    github.reviewPullRequest(APP, pr.number, { login: BY, state: 'COMMENTED', body: 'Why a slash?' });
+    await runPrJob();
+    const settledId = await idOf(priya, 'Why a slash?');
+    await call(priya, 'sort_follow_ups', { claimId, followUps: [{ followUpId: settledId, state: 'settled', outcome: 'no_change' }] });
+    github.reviewPullRequest(APP, pr.number, { login: BY, state: 'COMMENTED', body: 'And a changelog line.' });
+    await runPrJob();
+
+    const after = await listed(priya);
+    const next = await startSession(priya);
+
+    expect(after.map((f) => [f.comment, f.state])).toEqual([['And a changelog line.', 'open']]);
+    expect((next.structuredContent?.followUps as { comment: string; state: string }[]).map((f) => [f.comment, f.state])).toEqual([
+      ['And a changelog line.', 'open'],
+    ]);
+    expect(await stored(claimId)).toEqual([
+      { comment: 'Why a slash?', state: 'settled', outcome: 'no_change' },
+      { comment: 'And a changelog line.', state: 'open', outcome: null },
+    ]);
+  });
+
   test('a question for the donor lists among the 20 however many older follow-ups wait on its PR', async () => {
     await project();
     const priya = await donor('priya');
