@@ -23,6 +23,7 @@ import { Route as RequestRouteImport } from './routes/request'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as DevSeedRouteImport } from './routes/dev.seed'
 import { Route as DevWorkRouteImport } from './routes/dev.work'
+import { Route as MaintainersAddRouteImport } from './routes/maintainers_.add'
 import { Route as OauthAuthorizeRouteImport } from './routes/oauth/authorize'
 import { Route as OwnerRepoIndexRouteImport } from './routes/$owner.$repo.index'
 import { Route as OwnerRepoIssuesNumberRouteImport } from './routes/$owner.$repo.issues.$number'
@@ -97,6 +98,11 @@ const DevWorkRoute = DevWorkRouteImport.update({
   path: '/dev/work',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MaintainersAddRoute = MaintainersAddRouteImport.update({
+  id: '/maintainers_/add',
+  path: '/maintainers/add',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OauthAuthorizeRoute = OauthAuthorizeRouteImport.update({
   id: '/oauth/authorize',
   path: '/oauth/authorize',
@@ -128,6 +134,7 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof SignInRoute
   '/dev/seed': typeof DevSeedRoute
   '/dev/work': typeof DevWorkRoute
+  '/maintainers/add': typeof MaintainersAddRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/$owner/$repo/': typeof OwnerRepoIndexRoute
   '/$owner/$repo/issues/$number': typeof OwnerRepoIssuesNumberRoute
@@ -147,6 +154,7 @@ export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/dev/seed': typeof DevSeedRoute
   '/dev/work': typeof DevWorkRoute
+  '/maintainers/add': typeof MaintainersAddRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/$owner/$repo': typeof OwnerRepoIndexRoute
   '/$owner/$repo/issues/$number': typeof OwnerRepoIssuesNumberRoute
@@ -167,6 +175,7 @@ export interface FileRoutesById {
   '/sign-in': typeof SignInRoute
   '/dev/seed': typeof DevSeedRoute
   '/dev/work': typeof DevWorkRoute
+  '/maintainers_/add': typeof MaintainersAddRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/$owner/$repo/': typeof OwnerRepoIndexRoute
   '/$owner/$repo/issues/$number': typeof OwnerRepoIssuesNumberRoute
@@ -188,6 +197,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/dev/seed'
     | '/dev/work'
+    | '/maintainers/add'
     | '/oauth/authorize'
     | '/$owner/$repo/'
     | '/$owner/$repo/issues/$number'
@@ -207,6 +217,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/dev/seed'
     | '/dev/work'
+    | '/maintainers/add'
     | '/oauth/authorize'
     | '/$owner/$repo'
     | '/$owner/$repo/issues/$number'
@@ -226,6 +237,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/dev/seed'
     | '/dev/work'
+    | '/maintainers_/add'
     | '/oauth/authorize'
     | '/$owner/$repo/'
     | '/$owner/$repo/issues/$number'
@@ -246,6 +258,7 @@ export interface RootRouteChildren {
   SignInRoute: typeof SignInRoute
   DevSeedRoute: typeof DevSeedRoute
   DevWorkRoute: typeof DevWorkRoute
+  MaintainersAddRoute: typeof MaintainersAddRoute
   OauthAuthorizeRoute: typeof OauthAuthorizeRoute
   OwnerRepoIndexRoute: typeof OwnerRepoIndexRoute
   OwnerRepoIssuesNumberRoute: typeof OwnerRepoIssuesNumberRoute
@@ -351,6 +364,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DevWorkRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/maintainers_/add': {
+      id: '/maintainers_/add'
+      path: '/maintainers/add'
+      fullPath: '/maintainers/add'
+      preLoaderRoute: typeof MaintainersAddRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/oauth/authorize': {
       id: '/oauth/authorize'
       path: '/oauth/authorize'
@@ -390,6 +410,7 @@ const rootRouteChildren: RootRouteChildren = {
   SignInRoute: SignInRoute,
   DevSeedRoute: DevSeedRoute,
   DevWorkRoute: DevWorkRoute,
+  MaintainersAddRoute: MaintainersAddRoute,
   OauthAuthorizeRoute: OauthAuthorizeRoute,
   OwnerRepoIndexRoute: OwnerRepoIndexRoute,
   OwnerRepoIssuesNumberRoute: OwnerRepoIssuesNumberRoute,

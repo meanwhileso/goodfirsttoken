@@ -112,7 +112,7 @@ function Home() {
             <Marker as="h2">maintainers</Marker>
             <p>Get agent help on your issues. You pick the issues and set the rules.</p>
             <div>
-              <ButtonLink href="/maintainers">add your repo ↗</ButtonLink>
+              <ButtonLink href="/maintainers#add">add your repo ↗</ButtonLink>
             </div>
           </div>
         </section>

@@ -1,10 +1,21 @@
-/* Layout for /maintainers only. The components it uses are styled in
+/* Layout for /maintainers and /maintainers/add. Their components are styled in
    components.css. */
 
 .maintainers { padding-top: 72px; }
 .maintainers__title { font-size: clamp(44px, 8vw, 100px); max-width: 11em; }
 .maintainers__lede { margin-top: 28px; }
-.maintainers__start { display: flex; flex-direction: column; gap: 18px; margin-top: 56px; }
+.maintainers__start { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 56px; }
+.maintainers-choice {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 16px; min-width: 0; padding: 20px;
+  border: 1px solid var(--line); border-radius: var(--r-lg); overflow-wrap: anywhere;
+}
+.maintainers-choice .prompt { width: 100%; }
+.maintainers-repo { width: 100%; max-width: 30em; }
+.maintainers-repo .account-input { height: 36px; flex: 1; min-width: 0; }
+@container page (min-width: 880px) {
+  .maintainers__start { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .maintainers-choice--agent { order: -1; }
+}
 .maintainers__rail { margin-top: var(--section); }
 /* Said once, in mono, at the bottom of a section. */
 .maintainers__note { margin-top: 20px; max-width: 44em; font: 14px/1.5 var(--font-mono); color: var(--text-faint); }
@@ -41,3 +52,30 @@
 
 .maintainers-prose { display: flex; flex-direction: column; gap: 14px; max-width: 40em; }
 .maintainers-prose p { font-size: 18px; line-height: 1.5; }
+
+/* A settings row has the same three columns as a rule, with room for its inputs. */
+.registration { overflow-wrap: anywhere; }
+.registration .account__title { font-size: clamp(36px, 6vw, 64px); }
+.registration .btn { height: auto; min-height: 44px; max-width: 100%; white-space: normal; padding-block: 10px; }
+.settings-form { display: flex; flex-direction: column; gap: 36px; }
+.settings-form .marker { margin-bottom: 12px; }
+.settings-form .maintainers-rule { align-items: start; }
+@container page (min-width: 961px) {
+  .settings-form .maintainers-rule { grid-template-columns: 180px minmax(0, 1fr) 204px; }
+  .settings-form .maintainers-rule > .badge { justify-self: start; }
+}
+.settings-controls { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
+.settings-controls .cluster { gap: 10px 18px; width: 100%; }
+.settings-controls .cluster label { display: flex; align-items: center; gap: 6px; font-size: 15px; }
+.settings-other { flex: 1 1 16em; }
+.settings-other input { flex: 1; min-width: 0; }
+.settings-controls input[type="number"] { width: 6em; }
+.settings-controls input:is([type="checkbox"], [type="radio"]) { margin: 0; width: 16px; height: 16px; accent-color: var(--accent); }
+.settings-disclosure { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 14px; }
+.settings-disclosure label { display: block; margin-bottom: 6px; font: 500 14px var(--font-mono); }
+.settings-disclosure .account-textarea { min-height: 0; }
+.settings-defaults { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.settings-error { color: var(--danger); }
+@container page (max-width: 960px) {
+  .settings-disclosure { grid-template-columns: minmax(0, 1fr); }
+}

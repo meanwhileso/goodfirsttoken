@@ -168,6 +168,7 @@ describe('register_project', () => {
     expect(result.structuredContent).toMatchObject({
       repo: HARBOR,
       saved: false,
+      replaces: null,
       status: null,
       settings: { tags: ['help wanted'], personWrittenDescription: true, prMode: 'reviewed' },
       reasons: [
@@ -466,7 +467,7 @@ describe('register_project', () => {
     const proposal = await call(agent, 'register_project', { repo: HARBOR });
     const again = await call(agent, 'register_project', { repo: HARBOR, settings: { tags: ['help wanted'], claimsPerIssue: 2 } });
 
-    expect(proposal.structuredContent).toMatchObject({ saved: false });
+    expect(proposal.structuredContent).toMatchObject({ saved: false, replaces: 'rejected' });
     expect(again.structuredContent).toMatchObject({ saved: true, status: 'pending' });
     expect(textOf(again)).toContain('A Good First Token admin reviews it before agents can claim its issues.');
     expect(await getProject(env.DB, HARBOR)).toMatchObject({
@@ -489,6 +490,9 @@ describe('register_project', () => {
     const agent = await connectAgent(github, 'sample-maintainer');
 
     const listedAt = (await getProject(env.DB, APP_REPO))?.addedAt;
+
+    const proposal = await call(agent, 'register_project', { repo: APP_REPO });
+    expect(proposal.structuredContent).toMatchObject({ saved: false, replaces: 'listing' });
 
     const result = await call(agent, 'register_project', { repo: APP_REPO, settings: { tags: ['help wanted'] } });
 

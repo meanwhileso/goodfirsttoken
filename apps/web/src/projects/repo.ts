@@ -56,13 +56,16 @@ export function whyNotEligible(facts: RepoFacts, action: 'register' | 'list' = '
   if (facts.archived) return `${name} is archived on GitHub. Only a repo that takes changes can be ${done}.`;
   if (facts.hasPullRequests === null) return `GitHub didn't say whether ${name} takes pull requests. ${fromAnyone}`;
   // A maintainer can change the repo's settings on GitHub. An admin can't.
-  const fix = (what: string) => (action === 'register' ? `${what} on GitHub to register it.` : fromAnyone);
-  if (!facts.hasPullRequests) return `${name} has pull requests turned off on GitHub. ${fix('Turn them on')}`;
+  if (!facts.hasPullRequests) {
+    const change = action === 'register' ? "Turn on pull requests in the repo's settings." : fromAnyone;
+    return `${name} has pull requests turned off on GitHub. ${change}`;
+  }
   if (facts.pullRequestCreationPolicy === null) {
     return `GitHub didn't say who can open pull requests on ${name}. ${fromAnyone}`;
   }
   if (facts.pullRequestCreationPolicy !== 'all') {
-    return `${name} lets only collaborators open pull requests. ${fix('Let anyone open them')}`;
+    const change = action === 'register' ? 'Let anyone open them on GitHub to register it.' : fromAnyone;
+    return `${name} lets only collaborators open pull requests. ${change}`;
   }
   return null;
 }
@@ -142,14 +145,8 @@ export async function readStanding(token: string, repo: string): Promise<{ repo:
  * GraphQL read. Throws when GitHub doesn't show the repo, or fails.
  */
 export async function readLabels(token: string, repo: string): Promise<RepoLabel[]> {
-  let labels: RepoLabel[] | null;
-  try {
-    labels = await readLabelsWith((query, variables) => gitHubGraphQL<LabelPage>(token, query, variables), repo);
-  } catch (error) {
-    if (error instanceof RepoFailed) throw new Error(error.message, { cause: error });
-    throw error;
-  }
-  if (labels === null) throw new Error(`GitHub didn't show ${repo} when asked for its labels.`);
+  const labels = await readLabelsWith((query, variables) => gitHubGraphQL<LabelPage>(token, query, variables), repo);
+  if (labels === null) throw new RepoFailed(`GitHub didn't show ${repo} when asked for its labels.`);
   return labels;
 }
 
@@ -158,7 +155,7 @@ export { MAX_DOC_BYTES, type RepoDocs, type RepoFile } from './docs';
 type Tree = { entries?: TreeEntry[] } | null;
 
 function graphQLFailure(repo: string, errors: { message: string }[]): Error {
-  return new Error(`GitHub could not read the files in ${repo}: ${errors.map((e) => e.message).join(' ')}`);
+  return new RepoFailed(`GitHub could not read the files in ${repo}: ${errors.map((e) => e.message).join(' ')}`);
 }
 
 /**

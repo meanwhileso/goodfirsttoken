@@ -991,6 +991,7 @@ The rules are in [how-it-works.md](how-it-works.md#your-queue-on-me).
 | `src/auth/notice.ts` | Signs the notice a form sends a person back to a page with, and checks it, for `/admin` and `/me` |
 | `src/auth/notice-params.ts` | The notice and its signature as they ride in the address, with no imports, so pages can use them |
 | `src/routes/maintainers.tsx` | `/maintainers`, which reads nothing, with its layout in `src/styles/maintainers-page.css` |
+| `src/routes/maintainers_.add.tsx` | `/maintainers/add`, the proposal and save. `src/maintainers/page.ts` calls `registerProjectAs` with the site sign-in. `src/maintainers/SettingsForm.tsx` shows the settings and any field errors |
 
 - **One set of rules.** The review queue is `readyToOpen` in
   `src/mcp/submit.ts`, the one `my_work` lists. Open PR is `openPrAs` there,
@@ -2759,6 +2760,10 @@ The rules are in [how-it-works.md](how-it-works.md#the-issue-page).
     part, so no project page can be it, and nothing under it is the
     site's. `admin` is reserved all the same, like every owner named for a
     page of the site's own.
+  - `/maintainers/add` opens the registration form. TanStack Router
+    matches it ahead of the project page for a repo named
+    `maintainers/add`. Other repo names under `maintainers` still reach
+    the project page.
   - `/dev/seed` and `/dev/work` are routes of their own, which TanStack
     Router matches ahead of `/$owner/$repo/`. They exist in every
     environment, and answer `404` outside development, so `dev` is
@@ -4387,6 +4392,11 @@ and Playwright run it as a local HTTP server.
   empty one, open a PR
   from a branch or a fork, click Update branch on a PR, and spend part of
   a person's rate limit, as their other clients would.
+- **Registration tests.** `POST /_fake/registration` gives one Playwright
+  run its own repos and GitHub refusals. It runs after the skills tests,
+  which may reset a reused fake. `DELETE /_fake/registration` takes the
+  prefix from the response and removes just that run's repos by name
+  and ID.
 - **It behaves like GitHub where the app depends on it.** Writes need push
   access. A fork belongs to whoever's token made it, and forking again
   returns the same fork. GitHub makes a new fork in the background, so for
