@@ -1432,7 +1432,12 @@ creates no label. The answer's `replaces` is `listing` for a listing from
 a policy, `rejected` for a rejected registration, and null for a new repo.
 The save checks again in case the project changed.
 
-It reads the repo's labels, the first 1,000, with one
+The proposal's `requests` counts live requests for the repo by its GitHub
+ID. It leaves out blocked donors and names nobody. When the count is above
+zero, `/maintainers/add` shows it under the title and the maintain skill
+tells the maintainer.
+
+The proposal reads the repo's labels, the first 1,000, with one
 GraphQL call for each 100, each with its description and open issue count,
 and these files from the default branch, each found without case:
 
@@ -1844,6 +1849,12 @@ of them but a request to be removed.
   crawler's rules made, before the model read policies, says so, and shows
   the model's reading from its shadow run under the rules' one, when the
   model read the same docs.
+- Each registration and crawler find has a `requests` field. Its `count`
+  gives the number of live requests from donors who aren't blocked.
+  The `logins` list names the first 5 people who asked, oldest request
+  first. Requests match by GitHub repo ID, so a request under an old name
+  counts. A find or registration with no stored ID matches nothing. Reading
+  requests makes no calls to GitHub.
 - A **request to be removed** is a maintainer's request, under
   [Asking to be removed](#asking-to-be-removed), with who asked, when,
   their reason, as a JSON string, and the repo's project, with its status
@@ -2158,6 +2169,9 @@ is in [brand/brief-website.md](../brand/brief-website.md).
   nothing, and the page says to sign in again. Beside them are
   the projects listed from a policy, a form to list one by hand, and the
   blocked donors, with a form to block one and a button to lift each block.
+- Under a registration's or crawler find's facts, the page shows how many
+  people asked for the repo, the first 5 logins, and how many more asked.
+  With no requests the line stays out.
 - A pause shows its reason, which its maintainers read, the pause it took
   over when it did, and the line the crawler read as a ban and the
   sentences that name AI when the crawler made it. Resume lifts it, and
@@ -3409,10 +3423,13 @@ same words, so none of them shows.
   live ones. The limits and the live request are checked in the one
   statement that records the request, so two calls at once can't pass
   them.
-- Nothing lists a request: no project, no admin queue item, no seed, and no
-  public page, feed, or JSON. The crawler reads a requested repo's docs,
-  under Requested repos in [The policy crawler](#the-policy-crawler), and
-  its find is checked as any find is.
+- A request creates no project, admin queue item, or seed. Only admins see
+  who asked, in [the admin queue](#the-admin-queue). A maintainer
+  [registering the repo](#registering-a-project) sees the count. Neither
+  reaches a public page, feed, or JSON. The crawler reads a requested
+  repo's docs, under Requested repos in
+  [The policy crawler](#the-policy-crawler), and its find is checked
+  as any find is.
 
 **The answer** has `repo` as GitHub names it now, `status`, `requested`,
 whether the person has a live request for the repo after the call,
@@ -6015,6 +6032,7 @@ Each limit the schemas enforce, other than those under project settings:
 | Interests | 20 per list, 50 characters each | Us |
 | New repo requests from one person | 10 a UTC day, withdrawn ones included | Us |
 | Live repo requests one person has | 50 | Us |
+| Requester logins on a registration or crawler find in the admin queue | 5, oldest request first, and a count of the rest | Us |
 | A repo request's `repo`, as typed | 300 characters | Us |
 | A reviewer's text in a follow-up | 1,000 graphemes, folded to one line | Us |
 | A comment's file path in a follow-up | 4,096 graphemes, folded to one line | Us |

@@ -67,6 +67,17 @@ cover it.
 - Maintainer: register a repo at `/maintainers#add` or run `/goodfirsttoken:maintain` from their agent.
 - Signed-in donor: work through `/me`.
 
+## Repo requests
+
+On `/admin`, show how many people asked for the repo under a crawler
+find's or registration's facts. Name the first 5 by GitHub login, oldest
+request first, and say how many more asked.
+
+On `/maintainers/add`, show the count alone under the proposal's title.
+Use “1 person asked for this repo on Good First Token.” or “12 people
+asked for this repo on Good First Token.” Both pages leave the line out
+when nobody asked.
+
 ## States every page needs
 
 Empty (no live work, no projects yet, no merged PRs), loading for streams,

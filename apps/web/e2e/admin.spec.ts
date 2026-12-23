@@ -1,5 +1,7 @@
 import type { Page } from '@playwright/test';
+import { connectAgent, runAddress } from '../scripts/skill-run';
 import { expect, test } from './fixtures';
+import { SITE } from './hosts';
 
 // The admin pages, signed in through the GitHub fake with the dev sign-in.
 // In development the fake's sample-admin is an admin, and priya is not. The
@@ -32,9 +34,28 @@ function adminLink(page: Page) {
   return page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'admin', exact: true });
 }
 
-test.beforeEach(async ({ request }) => {
+// The tests share one queue. Repeated seeds use the fake's anonymous read budget.
+test.beforeAll(async ({ request }) => {
   const seeded = await request.post('/dev/seed');
   expect(seeded.status()).toBe(200);
+});
+
+test('an admin sees who requested a crawler find and a registration', async ({ page }) => {
+  const donor = await connectAgent(SITE, runAddress(), 'lena');
+  try {
+    for (const repo of [CLI, HARBOR]) {
+      const result = await donor.callTool({ name: 'request_repo', arguments: { repo } });
+      expect(result.structuredContent).toMatchObject({ requested: true });
+    }
+  } finally {
+    await donor.close();
+  }
+  await devSignIn(page, 'sample-admin');
+  await page.goto('/admin');
+  for (const repo of [CLI, HARBOR]) {
+    await expect(page.getByRole('article', { name: repo })).toContainText('requested by 1 person: @lena');
+  }
+  await expect(page.getByRole('article', { name: NOTES })).not.toContainText('requested by');
 });
 
 test("someone who isn't an admin gets no admin page, no admin link, and nothing from the page's server function", async ({

@@ -2,6 +2,7 @@ import type { CrawlMessage } from '@goodfirsttoken/core';
 import type { GitHubFake } from '@goodfirsttoken/github-fake';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { adminQueue } from '../../src/admin/actions';
 import { AUTO_APPROVED_REASON, approveStarredFinds } from '../../src/crawl/auto-approve';
 import { runReader } from '../../src/crawl/batches';
 import { fillCrawlQueue } from '../../src/crawl/producer';
@@ -123,4 +124,6 @@ test('a requested repo with 100 stars, and the same welcoming docs, is read, and
   expect(run).toMatchObject({ approver: admin.githubId, approved: [], held: [{ repo: INVITES, kind: 'candidate', why: 'it has 100 stars or fewer' }] });
   expect(await getProject(db, INVITES)).toBeNull();
   expect((await listCandidates(db, 'waiting')).map((find) => [find.repo, find.held?.why])).toEqual([[INVITES, 'it has 100 stars or fewer']]);
+  const held = await adminQueue({ ...admin, gitHubToken: () => Promise.resolve(null) }, { kind: 'candidate', held: true });
+  expect(held).toMatchObject({ value: { items: [{ repo: INVITES, requests: { count: 1, logins: [priya.login] } }] } });
 });

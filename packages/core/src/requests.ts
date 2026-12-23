@@ -11,6 +11,9 @@ export const MAX_REQUESTS_PER_DAY = 10;
 /** The most live requests one person has. */
 export const MAX_LIVE_REQUESTS = 50;
 
+/** The most requester logins shown on one item in the admin queue. */
+export const MAX_REQUESTERS_SHOWN = 5;
+
 /**
  * Where a requested repo stands, worked out when it is read, by the rule the
  * project page uses for which projects have a page.

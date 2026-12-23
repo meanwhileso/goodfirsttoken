@@ -13,8 +13,10 @@ import {
 import { PermissionRefused, type Caller } from '../../src/auth/permissions';
 import {
   addCandidate,
+  addRequest,
   addSeed,
   addToDoNotList,
+  blockDonor,
   markSeedsHandled,
   getBlock,
   getCandidate,
@@ -26,6 +28,7 @@ import {
   setProjectStatus,
   settingsHistory,
   statusHistory,
+  withdrawOwnRequest,
 } from '../../src/db';
 import { startGitHub } from '../auth/helpers';
 import { emptyDatabase } from '../db/helpers';
@@ -121,13 +124,13 @@ async function queueId(admin: ConnectedAgent, repo: string): Promise<string> {
 }
 
 /** A crawler find for sample-bundler, found an hour ago. */
-async function crawlerFind(settings: Record<string, unknown> = { personWrittenDescription: true }) {
+async function crawlerFind(settings: Record<string, unknown> = { personWrittenDescription: true }, repoId?: number) {
   const now = Date.now();
   const candidate = await addCandidate(
     env.DB,
     {
       repo: BUNDLER,
-      facts: { stars: 12000, createdAt: now - 6 * 365 * 86_400_000, pushedAt: now - 7_200_000, ownerCreatedAt: now - 9 * 365 * 86_400_000 },
+      facts: { repoId, stars: 12000, createdAt: now - 6 * 365 * 86_400_000, pushedAt: now - 7_200_000, ownerCreatedAt: now - 9 * 365 * 86_400_000 },
       policy: POLICY,
       settings,
       suggestedTags: [{ name: 'contribution welcome', openIssues: 1 }],
@@ -244,6 +247,47 @@ describe('who sees the admin tools', () => {
 });
 
 describe('admin_queue', () => {
+  test.each(['registration', 'candidate'])('a %s counts live requests by repo ID and names the first five unblocked donors', async (kind) => {
+    const admin = await connectAgent(github, ADMIN.login);
+    const repo = kind === 'registration' ? HARBOR : BUNDLER;
+    const repoId = sampleRepo(repo).id;
+    if (kind === 'registration') await registerHarbor();
+    else await crawlerFind(undefined, repoId);
+
+    const now = Date.now();
+    // Newest first, so the first five can't come from insertion order or login order.
+    const donors = ['gia', 'fin', 'eli', 'dee', 'cy', 'ana', 'bo', 'withdrew', 'blocked'];
+    for (const [i, login] of donors.entries()) {
+      const githubId = 3000 + i;
+      await savePerson(env.DB, { githubId, login }, now);
+      const result = await addRequest(env.DB, { repoId, repo: login === 'bo' ? 'old/name' : repo, githubId }, now - i);
+      if (login === 'blocked') await blockDonor(env.DB, { githubId, reason: null, blockedBy: ADMIN.githubId }, now + 10);
+      if (login === 'withdrew' && 'added' in result) await withdrawOwnRequest(env.DB, githubId, result.added.id, now + 10);
+    }
+    // Another repo has taken this name since the registration or find.
+    sampleRepo(repo).id = sampleRepo(TOOLS).id;
+    await addRequest(env.DB, { repoId: sampleRepo(repo).id, repo, githubId: ADMIN.githubId }, now);
+    const before = github.calls.length;
+    const result = await call(admin, 'admin_queue', { kind });
+
+    expect(result.structuredContent).toMatchObject({
+      items: [{ repo, requests: { count: 7, logins: ['bo', 'ana', 'cy', 'dee', 'eli'] } }],
+    });
+    expect(textOf(result)).toContain('requested by 7 people: @bo, @ana, @cy, @dee, @eli, and 2 more');
+    expect(github.calls.length - before).toBe(kind === 'registration' ? 2 : 0);
+  });
+
+  test('a find without a repo ID shows no requests for the same name', async () => {
+    const admin = await connectAgent(github, ADMIN.login);
+    await crawlerFind();
+    await addRequest(env.DB, { repoId: sampleRepo(BUNDLER).id, repo: BUNDLER, githubId: ADMIN.githubId }, Date.now());
+
+    const result = await call(admin, 'admin_queue', { kind: 'candidate' });
+
+    expect(result.structuredContent).toMatchObject({ items: [{ requests: { count: 0, logins: [] } }] });
+    expect(textOf(result)).not.toContain('requested by');
+  });
+
   test("a registration shows the repo's facts from GitHub, read with the admin's own token, and the settings and notes in full", async () => {
     await registerHarbor();
     const admin = await connectAgent(github, ADMIN.login);
@@ -265,6 +309,7 @@ describe('admin_queue', () => {
           changeWhy: null,
           repo: HARBOR,
           requestedBy: 'octo-maintainer',
+          requests: { count: 0, logins: [] },
           requestedAt: expect.any(String) as unknown,
           facts: {
             stars: 4200,

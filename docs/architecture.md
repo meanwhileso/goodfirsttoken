@@ -426,9 +426,10 @@ The rules are under [Repo IDs](how-it-works.md#repo-ids) in how-it-works.md.
   `src/db/projects.ts` read and fill them. The time a kept issue repo
   counts from is the first settings save after the last one that named
   another repo, found in `project_settings`.
-- **The crawler.** Approving a crawler find lists the repo through the same
-  listing, so it keeps the IDs of the admin's read. The crawler's reads of
-  candidates keep no ID.
+- **The crawler.** The crawler stages GitHub's `databaseId` with a seed's
+  facts. The find keeps it in `crawl_candidates.repo_id` so the admin
+  queue can match requests after a rename. Approving the find still lists
+  the repo with the IDs from the admin's read.
 - **Refusals and lost tokens.** `asCaller` in `src/mcp/server.ts` runs every
   tool. It turns a `PermissionRefused` into the tool's refusal, and a GitHub
   `401` from any call into the end of the connection.
@@ -2035,6 +2036,9 @@ that break the rules, so it returns the problems for the caller to show.
   [The policy crawler](how-it-works.md#the-policy-crawler). A held item
   keeps its status, `waiting`, so the partial unique indexes still keep
   one waiting for each repo.
+- **Migration `20261223023657_candidate_repo_id.sql`** adds
+  `crawl_candidates.repo_id`. Older finds keep null. Another repo can
+  take the name, so the queue matches no requests for those finds.
 
 ### Who sees what
 
@@ -2049,9 +2053,10 @@ rejecting a registration reaches the maintainer's agent, and so does the
 reason a removed project is rejected with. The note an admin keeps with a
 do-not-list entry reaches no one else. A maintainer's reason for asking to
 be removed reaches the admins alone, in `admin_queue` and on `/admin`.
-Who asked for a repo in `repo_requests` reaches no page, feed, or JSON,
-and a request answers only what the site already shows, whether the repo
-has a project page.
+Only admins see who asked for a repo, in `admin_queue` and on `/admin`.
+`repoRequesters` in `src/db/requests.ts` reads the count and up to 5
+logins. A registration proposal uses `countRepoRequests` to read the
+count alone. Both read live requests by repo ID and skip blocked donors.
 
 These columns are not public GitHub data, and the spec says nothing more
 about who sees them: `people.interests`, `donor_sessions.budget`,

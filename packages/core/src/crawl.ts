@@ -12,6 +12,8 @@ export type SuggestedTag = z.infer<typeof suggestedTagSchema>;
 
 /** What GitHub says about a repo, for an admin to weigh. */
 export const repoFactsSchema = z.object({
+  /** GitHub's repo ID, absent for finds stored before the crawler kept it. */
+  repoId: githubRepoId.optional(),
   stars: count,
   createdAt: epochMs,
   pushedAt: epochMs,

@@ -1,4 +1,13 @@
-import { githubId, githubRepoId, MAX_LIVE_REQUESTS, MAX_REQUESTS_PER_DAY, mustParse, repoName } from '@goodfirsttoken/core';
+import {
+  githubId,
+  githubLogin,
+  githubRepoId,
+  MAX_LIVE_REQUESTS,
+  MAX_REQUESTERS_SHOWN,
+  MAX_REQUESTS_PER_DAY,
+  mustParse,
+  repoName,
+} from '@goodfirsttoken/core';
 import { checkTime, newId } from './shared';
 
 // The repo_requests table: donors' requests for a repo they want to work on
@@ -42,6 +51,32 @@ const DAY_MS = 86_400_000;
 /** The start of the UTC day a time falls on. Epoch time has no leap seconds, so each UTC day is DAY_MS long. */
 function startOfUtcDay(now: number): number {
   return Math.floor(now / DAY_MS) * DAY_MS;
+}
+
+const LIVE_FOR_REPO = `q.repo_id = ?1 AND q.withdrawn_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM donor_blocks b WHERE b.github_id = q.github_id)`;
+
+/** A registration proposal reads only the count. */
+export async function countRepoRequests(db: D1Database, repoId: number): Promise<number> {
+  return (await db
+    .prepare(`SELECT COUNT(*) AS n FROM repo_requests q WHERE ${LIVE_FOR_REPO}`)
+    .bind(mustParse(githubRepoId, repoId, 'repoId'))
+    .first<number>('n')) ?? 0;
+}
+
+/** For admins alone. A find or registration without an ID can't safely match a request by name. */
+export async function repoRequesters(db: D1Database, repoId: number | null): Promise<{ count: number; logins: string[] }> {
+  if (repoId === null) return { count: 0, logins: [] };
+  const { results } = await db
+    .prepare(
+      `SELECT COUNT(*) OVER () AS total, p.login
+       FROM repo_requests q JOIN people p ON p.github_id = q.github_id
+       WHERE ${LIVE_FOR_REPO}
+       ORDER BY q.requested_at, q.id LIMIT ?2`,
+    )
+    .bind(mustParse(githubRepoId, repoId, 'repoId'), MAX_REQUESTERS_SHOWN)
+    .all<{ total: number; login: string }>();
+  return { count: results[0]?.total ?? 0, logins: results.map((row) => mustParse(githubLogin, row.login, 'login')) };
 }
 
 /** The person's live request for the repo, by its GitHub ID, or null. */

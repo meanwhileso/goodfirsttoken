@@ -20,6 +20,7 @@
 .admin-item { display: flex; flex-direction: column; gap: 22px; padding-block: 32px; border-top: 1px solid var(--line-soft); }
 .admin-item:first-of-type { padding-top: 0; border-top: 0; }
 .admin-item__repo { font: 600 32px/1.1 var(--font-mono); letter-spacing: -0.03em; overflow-wrap: anywhere; }
+.admin-item__requests { overflow-wrap: anywhere; }
 .admin-item__block { display: flex; flex-direction: column; gap: 10px; }
 .admin-item__note {
   font: 14px/1.55 var(--font-mono); color: var(--text-body); padding: 14px 16px; border-radius: var(--r-md);
