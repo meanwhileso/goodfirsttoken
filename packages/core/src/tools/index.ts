@@ -124,7 +124,7 @@ export {
   removalWithdrawnNote,
   requestersNote,
 } from './admin';
-export { requestCountNote } from './maintainer';
+export { MAX_PAUSE_REASON, refreshText, requestCountNote } from './maintainer';
 export { MAX_ANSWERS, MAX_PR_DESCRIPTION } from './donor';
 export type { Suggestion } from './donor';
 export type { QueuePlace } from './admin';

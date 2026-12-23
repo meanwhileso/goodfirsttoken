@@ -4,27 +4,31 @@ import {
   tools,
   validate,
   type FieldProblem,
+  type ProjectRecord,
   type ProjectSettings,
   type ToolOutputInput,
 } from '@goodfirsttoken/core';
 import { appendResponseHeader, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { nextFor } from '../auth/next';
+import type { NoticeParams } from '../auth/notice-params';
 import { PermissionRefused, type Caller } from '../auth/permissions';
 import { readSignedIn, siteCaller } from '../auth/session';
 import { siteOrigin } from '../auth/settings';
 import { getPerson, getProject } from '../db';
 import { repoFromPath } from '../issue/path';
 import { projectStatusAs, updateProjectAs } from '../mcp/maintainer';
-import { hasPage } from '../project/shown';
+import { hasPage, onDoNotList } from '../project/shown';
 import { span } from '../span';
 import { gitHubFailure, labelRefused, refuseOtherOrigin } from './github';
 import { readFields, retryFields, settingsFields, settingsPatch, type SettingsFields } from './settings';
+import { answerStatusForm, statusNotice } from './status-form';
 
-// A project's settings page on the server: what it reads, and its form's
-// post. Both call the functions behind project_status and update_project as
-// the signed-in person, so GitHub is asked for their role on every load and
-// every post, and each rule holds as it does from their agent.
+// A project's settings page on the server: what it reads, and its settings
+// form's post. The status panel's forms are in status-form.ts. All of them
+// call the functions behind the maintainer's tools as the signed-in person, so
+// GitHub is asked for their role on every load and every post, and each rule
+// holds as it does from their agent.
 
 type StatusOutput = ToolOutputInput<'project_status'>;
 
@@ -37,6 +41,10 @@ export interface StatusPanel extends Pick<StatusOutput, 'status' | 'source' | 'c
   /** When it was added, in ISO 8601. */
   addedAt: string;
   reason: string | null;
+  /** Who paused it, by their login now, when, in ISO 8601, and who can resume it. Null unless it is paused. */
+  pause: { by: string | null; at: string; resumableBy: 'maintainers' | 'admins' } | null;
+  /** Whether a maintainer can have its issues read now. */
+  canRead: boolean;
   /** How long ago the sync last read every tagged issue, like `3 hours`, or null before it has. */
   issuesRead: string | null;
   /** Why the sync delisted it, as project_status says it. */
@@ -59,7 +67,11 @@ export interface Saved {
   issueRepo: string;
 }
 
-export type SettingsPage = { repo: string } & (
+export type SettingsPage = {
+  repo: string;
+  /** What the status panel's last form did, when the page came back from one. */
+  notice?: string | null;
+} & (
   | { state: 'signed_out'; next: string }
   | { state: 'refused'; message: string }
   | { state: 'not_a_project' }
@@ -135,14 +147,26 @@ async function save(caller: Caller, repo: string, form: FormData, now: number): 
   }
 }
 
+/** Who paused the project, when, and who can resume it, or null when it isn't paused. */
+async function pauseOf(project: ProjectRecord, resumableBy: 'maintainers' | 'admins' | null): Promise<StatusPanel['pause']> {
+  if (resumableBy === null) return null;
+  const by = project.statusChangedBy === null ? null : await getPerson(env.DB, project.statusChangedBy);
+  return { by: by?.login ?? null, at: new Date(project.statusChangedAt).toISOString(), resumableBy };
+}
+
 /** The page on a load, or after a post of its form, rendered in place. */
-async function settingsPage(request: Request, repo: string, form?: FormData): Promise<SettingsPage> {
+async function settingsPage(request: Request, repo: string, params: NoticeParams, form?: FormData): Promise<SettingsPage> {
   setResponseHeader('cache-control', 'no-store');
   const { signedIn, setCookies } = await readSignedIn(request);
   for (const cookie of setCookies) appendResponseHeader('set-cookie', cookie);
   if (!signedIn) return { state: 'signed_out', repo, next: nextFor('settings', repo) };
 
-  const caller = siteCaller(signedIn, siteOrigin(request));
+  const notice = await statusNotice(signedIn, repo, params);
+  return { ...(await readPage(siteCaller(signedIn, siteOrigin(request)), repo, form)), notice };
+}
+
+/** What the page shows a signed-in person. */
+async function readPage(caller: Caller, repo: string, form?: FormData): Promise<SettingsPage> {
   const now = Date.now();
   const notMaintainer = `GitHub doesn't show you as an admin or maintainer of ${repo}.`;
   let attempt: Attempt | null = null;
@@ -173,6 +197,8 @@ async function settingsPage(request: Request, repo: string, form?: FormData): Pr
         registeredBy: listed ? null : ((await getPerson(env.DB, project.addedBy))?.login ?? null),
         addedAt: new Date(project.addedAt).toISOString(),
         reason: output.statusReason,
+        pause: await pauseOf(project, output.resumableBy ?? null),
+        canRead: output.status === 'approved' && !(await onDoNotList(env.DB, project)),
         issuesRead: output.issuesReadAt === null ? null : span(output.issuesReadAt, now),
         delisted: output.delisted ? delistingText(output.delisted) : null,
       },
@@ -196,16 +222,17 @@ async function settingsPage(request: Request, repo: string, form?: FormData): Pr
 }
 
 /** The page at /<owner>/<repo>/settings, or not_found for a path that names no repo. */
-export async function loadSettings(request: Request, owner: string, name: string): Promise<SettingsPageResult> {
+export async function loadSettings(request: Request, owner: string, name: string, params: NoticeParams): Promise<SettingsPageResult> {
   const repo = repoFromPath(owner, name);
-  return repo === null ? { state: 'not_found' } : settingsPage(request, repo);
+  return repo === null ? { state: 'not_found' } : settingsPage(request, repo, params);
 }
 
-/** Answers a post of the settings form. */
+/** Answers a post of the settings form, or of one of the status panel's forms, which name an action. */
 export async function answerSettings(request: Request, owner: string, name: string): Promise<Response | SettingsPageResult> {
   const refused = refuseOtherOrigin(request);
   if (refused) return refused;
   const repo = repoFromPath(owner, name);
   if (repo === null) return { state: 'not_found' };
-  return settingsPage(request, repo, await request.formData().catch(() => new FormData()));
+  const form = await request.formData().catch(() => new FormData());
+  return form.has('action') ? answerStatusForm(request, repo, form) : settingsPage(request, repo, {}, form);
 }

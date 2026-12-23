@@ -989,11 +989,11 @@ The rules are in [how-it-works.md](how-it-works.md#your-queue-on-me).
 | `src/me/paths.ts` | The page's path, with no imports, so pages can use it |
 | `src/routes/me.tsx` | The page, built from the components in `src/components/`, and the route's `POST` handler. `ClearedPr` links cleared work to GitHub's form from the queue item's `toOpen` |
 | `src/styles/account-page.css` | The page's layout and its form fields, beside `/sign-in`'s |
-| `src/auth/notice.ts` | Signs the notice a form sends a person back to a page with, and checks it, for `/admin` and `/me` |
+| `src/auth/notice.ts` | Signs the notice a form sends a person back to a page with, and checks it, for each page whose forms send the person back with one |
 | `src/auth/notice-params.ts` | The notice and its signature as they ride in the address, with no imports, so pages can use them |
 | `src/routes/maintainers.tsx` | `/maintainers`, which reads nothing, with its layout in `src/styles/maintainers-page.css` |
 | `src/routes/maintainers_.add.tsx` | `/maintainers/add`, the proposal and save. `src/maintainers/page.ts` calls `registerProjectAs` with the site sign-in. `src/maintainers/SettingsForm.tsx` shows the settings and any field errors |
-| `src/routes/$owner.$repo.settings.tsx` | `/<owner>/<repo>/settings`, a project's status and its settings form. `src/maintainers/project-settings.ts` calls `projectStatusAs` and `updateProjectAs` with the site sign-in. `settingsPatch` in `src/maintainers/settings.ts` finds what the person changed |
+| `src/routes/$owner.$repo.settings.tsx` | `/<owner>/<repo>/settings`, a project's status and its settings form. `src/maintainers/project-settings.ts` calls `projectStatusAs` and `updateProjectAs` with the site sign-in. `src/maintainers/status-form.ts` answers Pause, Resume, and read issues now, with `pauseProjectAs` and `projectStatusAs`. `settingsPatch` in `src/maintainers/settings.ts` finds what the person changed |
 | `src/maintainers/github.ts` | What both forms say when GitHub can't answer, and their `Origin` check |
 
 - **One set of rules.** The review queue is `readyToOpen` in
@@ -1080,9 +1080,10 @@ The rules are in [how-it-works.md](how-it-works.md#your-queue-on-me).
   alone before: an HMAC-SHA256 of the notice keyed with `AUTH_SECRET`,
   checked in constant time. Each page signs for a purpose of its own,
   `admin-notice` and `me-notice:<GitHub ID>`, so a notice shows only on the
-  page, and for `/me` only to the person, it was made for. The notice's
-  dismiss link is a router link, so it reads the page's data again through
-  the server function.
+  page, and for `/me` only to the person, it was made for. A project's
+  settings page adds the repo, as `settings-notice:<GitHub ID>:<repo>`. The
+  notice's dismiss link is a router link, so it reads the page's data again
+  through the server function.
 - **Numbers from core.** The review window on `/me`, and each default and
   range on `/maintainers`, render from core's exports, `REVIEW_WINDOW_MS`,
   `defaultDisclosure`, and the `DEFAULT_`, `MIN_`, and `MAX_` settings
@@ -3606,8 +3607,9 @@ and count the hour's reads in one place. The rules are in
   cut short keeps its place, since it was the run that ran out. A pass in
   progress skips the issues it read earlier in the pass, so it can't be
   counted on to read the issue again.
-- **A maintainer's refresh** is `project_status` with `refresh`. It runs
-  inside the MCP call, so it gets few calls, under The budget in
+- **A maintainer's refresh** is `project_status` with `refresh`, or "read
+  issues now" on the project's settings page. It runs inside the MCP call or
+  the page's post, so it gets few calls, under The budget in
   [how-it-works.md](how-it-works.md#tagged-issues). `takeRefresh` records
   the refresh and takes the hold in one statement, only when no refresh
   started in the last 10 minutes and no run holds the project, so two
@@ -4405,7 +4407,11 @@ and Playwright run it as a local HTTP server.
   prefix from the response and removes just that run's repos by name
   and ID. A run also adds the archived repo behind the seed's delisted
   project when the fake has none. So the settings page's tests, which need
-  that repo, run after the registration tests.
+  that repo, run after the registration tests. A run also makes the fake
+  take `LOCAL_SERVICE_TOKEN`, which `playwright.config.ts` gives the site as
+  `GH_SERVICE_TOKEN`, so the settings page's tests can read a project's
+  issues. The rest of the time the fake refuses it, and the site reads
+  nothing with it.
 - **It behaves like GitHub where the app depends on it.** Writes need push
   access. A fork belongs to whoever's token made it, and forking again
   returns the same fork. GitHub makes a new fork in the background, so for

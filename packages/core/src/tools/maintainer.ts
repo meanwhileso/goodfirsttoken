@@ -37,6 +37,9 @@ function registeredText(repo: string, status: ProjectStatus): string {
   }
 }
 
+/** The longest reason a pause takes. */
+export const MAX_PAUSE_REASON = 500;
+
 /** Who can lift a pause. */
 const resumers = ['maintainers', 'admins'] as const;
 
@@ -61,7 +64,8 @@ export const refreshOutcomes = [
 ] as const;
 export type RefreshOutcome = (typeof refreshOutcomes)[number];
 
-function refreshText(outcome: RefreshOutcome): string {
+/** What a refresh did, in the words project_status and a project's settings page share. */
+export function refreshText(outcome: RefreshOutcome): string {
   const minutes = String(ISSUE_REFRESH_INTERVAL_MS / 60_000);
   switch (outcome) {
     case 'read':
@@ -255,7 +259,7 @@ export const pauseProject = defineTool({
   input: z.object({
     repo: repoName,
     paused: z.boolean().default(true),
-    reason: trimmedText(500).optional().describe('Why, which project_status shows.'),
+    reason: trimmedText(MAX_PAUSE_REASON).optional().describe('Why, which project_status shows.'),
   }),
   output: z.object({
     repo: repoName,
