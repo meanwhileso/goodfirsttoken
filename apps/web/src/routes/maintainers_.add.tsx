@@ -50,8 +50,8 @@ function AddRepo() {
         {page.state === 'refused' && <p className="account__error" role="alert">{page.message}</p>}
         {page.state === 'registered' && (
           <p className="account__notice" role="status">
-            {page.projectUrl ? <a href={page.projectUrl}>{page.repo}</a> : page.repo} is already registered and {PROJECT_STATUS_NAMES[page.status]}.
-            Ask your agent to change its settings with <span className="mono">update_project</span>.
+            {page.projectUrl ? <a href={page.projectUrl}>{page.repo}</a> : page.repo} is already registered and {PROJECT_STATUS_NAMES[page.status]}.{' '}
+            <a href={`/${page.repo}/settings`}>Change its settings</a>
           </p>
         )}
         {page.state === 'saved' && (

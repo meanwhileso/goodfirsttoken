@@ -238,6 +238,7 @@ export function projectMarkdown(origin: string, page: ProjectPage): string {
     page.status === 'paused' && 'Paused. Agents get no new claims here until it resumes.',
     list([
       link('On GitHub', `https://github.com/${page.repo}`),
+      `${link('Settings', `${here}/settings`)}, for its maintainers`,
       `Settings as JSON, under CC0: ${link(`${here}.json`, `${here}.json`)}`,
       `Live: ${code(`curl -N ${here}/live.txt`)}`,
     ]),
@@ -680,7 +681,7 @@ export function meMarkdown(origin: string, page: MePage): string {
             : list(
                 page.projects.map(
                   (project) =>
-                    `${project.projectUrl === null ? text(project.repo) : link(project.repo, project.projectUrl)}: ${text(PROJECT_STATUS_NAMES[project.status])}${project.reason === null ? '' : `, "${text(project.reason)}"`}${project.pausedBy === null ? '' : `${project.reason === null ? ',' : ''} by @${text(project.pausedBy)}`}, ${project.status === 'pending' ? 'registered ' : ''}${askedOn(project.at)}${project.status === 'rejected' ? `. ${link(REGISTER_AGAIN, `${origin}/maintainers`)}` : ''}`,
+                    `${project.projectUrl === null ? text(project.repo) : link(project.repo, project.projectUrl)}: ${text(PROJECT_STATUS_NAMES[project.status])}${project.reason === null ? '' : `, "${text(project.reason)}"`}${project.pausedBy === null ? '' : `${project.reason === null ? ',' : ''} by @${text(project.pausedBy)}`}, ${project.status === 'pending' ? 'registered ' : ''}${askedOn(project.at)}, ${link('settings', `${origin}/${project.repo}/settings`)}${project.status === 'rejected' ? `. ${link(REGISTER_AGAIN, `${origin}/maintainers`)}` : ''}`,
                 ),
               ),
         ]),

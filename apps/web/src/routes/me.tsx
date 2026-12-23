@@ -371,6 +371,9 @@ function ProjectItem({ project }: { project: OwnProject }) {
         </span>
         <Chip variant={project.status === 'rejected' ? 'tough' : undefined}>{PROJECT_STATUS_NAMES[project.status]}</Chip>
         <span className="mono small faint">{`${project.status === 'pending' ? 'registered ' : ''}${askedOn(project.at)}`}</span>
+        <a className="mono small" href={`/${project.repo}/settings`} aria-label={`Settings for ${project.repo}`}>
+          settings
+        </a>
       </div>
       {(project.reason !== null || project.pausedBy !== null) && (
         <p className="small muted request-item__words">

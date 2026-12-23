@@ -1,5 +1,7 @@
 import type { GitHubFake } from './index.ts';
 
+const LEDGER = 'sample-owner/sample-ledger';
+
 // The browser tests can share a running dev server. Give each run its own
 // repos and failures, without resetting the server or changing a user's repo.
 export function registrationFixtures() {
@@ -15,6 +17,15 @@ export function registrationFixtures() {
       fake.commitFiles(prefix + 'tiny-lib', {
         'CONTRIBUTING.md': 'Disclose AI help with an Assisted-by: trailer. Write the PR description yourself.',
       }, 'sample-maintainer');
+      // POST /dev/seed has a project the sync delisted for its archived repo,
+      // which the sample data leaves out. Its maintainer's settings page asks
+      // GitHub for it, and the site trusts only a repo older than the project.
+      // It outlives the run, since the site keeps the ID it read for the repo.
+      if (!Object.hasOwn(fake.state.repos, LEDGER)) {
+        const id = fake.createRepo(LEDGER, { admins: ['sample-maintainer'] });
+        const ledger = Object.values(fake.state.repos).find((repo) => repo.id === id);
+        if (ledger) Object.assign(ledger, { archived: true, createdAt: '2024-01-01T00:00:00Z' });
+      }
       const closed = fake.state.repos[prefix + 'no-pulls'];
       if (closed) closed.hasPullRequests = false;
       runs.set(prefix, repos);

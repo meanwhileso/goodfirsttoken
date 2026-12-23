@@ -26,7 +26,7 @@ export default defineConfig({
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
-      testIgnore: /(issue|projects|admin|skills|mcp-apps-flow|\/me|leaderboard|person|live|registration)\.spec\.ts$/,
+      testIgnore: /(issue|projects|admin|skills|mcp-apps-flow|\/me|leaderboard|person|live|registration|project-settings)\.spec\.ts$/,
     },
     // The leaderboard, the person pages, and /live show the sample work the
     // homepage's tests seed, and nothing else yet, so their screenshots hold
@@ -65,6 +65,8 @@ export default defineConfig({
     { name: 'me', use: { ...devices['Desktop Chrome'] }, testMatch: /\/me\.spec\.ts$/, dependencies: ['apps'] },
     // Taking over the sample policy listing changes the project and the maintainer's /me.
     { name: 'registration', use: { ...devices['Desktop Chrome'] }, testMatch: /registration\.spec\.ts$/, dependencies: ['me'] },
+    // The settings page's tests register and list projects of their own, which the admin queue and /me would show.
+    { name: 'settings', use: { ...devices['Desktop Chrome'] }, testMatch: /project-settings\.spec\.ts$/, dependencies: ['registration'] },
   ],
   webServer: [
     {

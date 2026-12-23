@@ -26,6 +26,7 @@ import { Route as DevWorkRouteImport } from './routes/dev.work'
 import { Route as MaintainersAddRouteImport } from './routes/maintainers_.add'
 import { Route as OauthAuthorizeRouteImport } from './routes/oauth/authorize'
 import { Route as OwnerRepoIndexRouteImport } from './routes/$owner.$repo.index'
+import { Route as OwnerRepoSettingsRouteImport } from './routes/$owner.$repo.settings'
 import { Route as OwnerRepoIssuesNumberRouteImport } from './routes/$owner.$repo.issues.$number'
 
 const IndexRoute = IndexRouteImport.update({
@@ -113,6 +114,11 @@ const OwnerRepoIndexRoute = OwnerRepoIndexRouteImport.update({
   path: '/$owner/$repo/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OwnerRepoSettingsRoute = OwnerRepoSettingsRouteImport.update({
+  id: '/$owner/$repo/settings',
+  path: '/$owner/$repo/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OwnerRepoIssuesNumberRoute = OwnerRepoIssuesNumberRouteImport.update({
   id: '/$owner/$repo/issues/$number',
   path: '/$owner/$repo/issues/$number',
@@ -136,6 +142,7 @@ export interface FileRoutesByFullPath {
   '/dev/work': typeof DevWorkRoute
   '/maintainers/add': typeof MaintainersAddRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
+  '/$owner/$repo/settings': typeof OwnerRepoSettingsRoute
   '/$owner/$repo/': typeof OwnerRepoIndexRoute
   '/$owner/$repo/issues/$number': typeof OwnerRepoIssuesNumberRoute
 }
@@ -156,6 +163,7 @@ export interface FileRoutesByTo {
   '/dev/work': typeof DevWorkRoute
   '/maintainers/add': typeof MaintainersAddRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
+  '/$owner/$repo/settings': typeof OwnerRepoSettingsRoute
   '/$owner/$repo': typeof OwnerRepoIndexRoute
   '/$owner/$repo/issues/$number': typeof OwnerRepoIssuesNumberRoute
 }
@@ -177,6 +185,7 @@ export interface FileRoutesById {
   '/dev/work': typeof DevWorkRoute
   '/maintainers_/add': typeof MaintainersAddRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
+  '/$owner/$repo/settings': typeof OwnerRepoSettingsRoute
   '/$owner/$repo/': typeof OwnerRepoIndexRoute
   '/$owner/$repo/issues/$number': typeof OwnerRepoIssuesNumberRoute
 }
@@ -199,6 +208,7 @@ export interface FileRouteTypes {
     | '/dev/work'
     | '/maintainers/add'
     | '/oauth/authorize'
+    | '/$owner/$repo/settings'
     | '/$owner/$repo/'
     | '/$owner/$repo/issues/$number'
   fileRoutesByTo: FileRoutesByTo
@@ -219,6 +229,7 @@ export interface FileRouteTypes {
     | '/dev/work'
     | '/maintainers/add'
     | '/oauth/authorize'
+    | '/$owner/$repo/settings'
     | '/$owner/$repo'
     | '/$owner/$repo/issues/$number'
   id:
@@ -239,6 +250,7 @@ export interface FileRouteTypes {
     | '/dev/work'
     | '/maintainers_/add'
     | '/oauth/authorize'
+    | '/$owner/$repo/settings'
     | '/$owner/$repo/'
     | '/$owner/$repo/issues/$number'
   fileRoutesById: FileRoutesById
@@ -260,6 +272,7 @@ export interface RootRouteChildren {
   DevWorkRoute: typeof DevWorkRoute
   MaintainersAddRoute: typeof MaintainersAddRoute
   OauthAuthorizeRoute: typeof OauthAuthorizeRoute
+  OwnerRepoSettingsRoute: typeof OwnerRepoSettingsRoute
   OwnerRepoIndexRoute: typeof OwnerRepoIndexRoute
   OwnerRepoIssuesNumberRoute: typeof OwnerRepoIssuesNumberRoute
 }
@@ -385,6 +398,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OwnerRepoIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/$owner/$repo/settings': {
+      id: '/$owner/$repo/settings'
+      path: '/$owner/$repo/settings'
+      fullPath: '/$owner/$repo/settings'
+      preLoaderRoute: typeof OwnerRepoSettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/$owner/$repo/issues/$number': {
       id: '/$owner/$repo/issues/$number'
       path: '/$owner/$repo/issues/$number'
@@ -412,6 +432,7 @@ const rootRouteChildren: RootRouteChildren = {
   DevWorkRoute: DevWorkRoute,
   MaintainersAddRoute: MaintainersAddRoute,
   OauthAuthorizeRoute: OauthAuthorizeRoute,
+  OwnerRepoSettingsRoute: OwnerRepoSettingsRoute,
   OwnerRepoIndexRoute: OwnerRepoIndexRoute,
   OwnerRepoIssuesNumberRoute: OwnerRepoIssuesNumberRoute,
 }
