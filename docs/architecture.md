@@ -490,9 +490,10 @@ The rules are under [Repo IDs](how-it-works.md#repo-ids) in how-it-works.md.
   to a waiting request, so a withdrawal and an admin's removal at the same
   moment close it once. Who withdrew a request is its `closed_by`, beside
   its `requested_by`. `lastRemovalBy` reads one person's last request for a
-  repo, for `request_removal` to tell them. `withdrawnByOthers` reads, for
-  the queue, a repo's requests withdrawn by someone other than their asker
-  since the latest one an admin closed as `removed`, in one query: the
+  repo, for `request_removal` and the settings page to tell them.
+  `withdrawnByOthers` reads, for the queue, a repo's requests withdrawn by
+  someone other than their asker since the latest one an admin closed as
+  `removed`, in one query: the
   first five withdrawn, with both logins joined from `people`, and a count
   of the rest from `COUNT(*) OVER ()`. `removalReason` in core folds the
   reason, under One fold for untrusted text. A `451` from GitHub is a
@@ -993,7 +994,7 @@ The rules are in [how-it-works.md](how-it-works.md#your-queue-on-me).
 | `src/auth/notice-params.ts` | The notice and its signature as they ride in the address, with no imports, so pages can use them |
 | `src/routes/maintainers.tsx` | `/maintainers`, which reads nothing, with its layout in `src/styles/maintainers-page.css` |
 | `src/routes/maintainers_.add.tsx` | `/maintainers/add`, the proposal and save. `src/maintainers/page.ts` calls `registerProjectAs` with the site sign-in. `src/maintainers/SettingsForm.tsx` shows the settings and any field errors |
-| `src/routes/$owner.$repo.settings.tsx` | `/<owner>/<repo>/settings`, a project's status and its settings form. `src/maintainers/project-settings.ts` calls `projectStatusAs` and `updateProjectAs` with the site sign-in. `src/maintainers/status-form.ts` answers Pause, Resume, and read issues now, with `pauseProjectAs` and `projectStatusAs`. `settingsPatch` in `src/maintainers/settings.ts` finds what the person changed |
+| `src/routes/$owner.$repo.settings.tsx` | `/<owner>/<repo>/settings`, a project's status, its settings form, and asking to be removed. `src/maintainers/project-settings.ts` calls `projectStatusAs` and `updateProjectAs` with the site sign-in. `src/maintainers/status-form.ts` answers the forms that name an action: Pause, Resume, and read issues now, with `pauseProjectAs` and `projectStatusAs`, and Ask to be removed and Withdraw, with `requestRemovalAs` in `src/maintainers/removal-form.ts`. `settingsPatch` in `src/maintainers/settings.ts` finds what the person changed |
 | `src/maintainers/github.ts` | What both forms say when GitHub can't answer, and their `Origin` check |
 
 - **One set of rules.** The review queue is `readyToOpen` in

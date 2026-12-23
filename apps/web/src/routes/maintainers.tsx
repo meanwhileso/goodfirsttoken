@@ -262,8 +262,9 @@ function Maintainers() {
             </RailHead>
             <div className="maintainers-prose">
               <p>
-                Ask your agent to call <span className="mono">request_removal</span> with a reason. Repo admins and
-                maintainers can request removal even if the repo is not listed. Only Good First Token admins read the reason.
+                Ask on your project&apos;s settings page, <span className="mono">/owner/repo/settings</span>, or have your
+                agent call <span className="mono">request_removal</span> with a reason. Repo admins and maintainers can
+                request removal from their agent even if the repo is not listed. Only Good First Token admins read the reason.
               </p>
               <p>
                 An admin reviews the request. To stop new claims while you wait, pause the project too. A pending
@@ -274,8 +275,8 @@ function Maintainers() {
                 a repo admin or maintainer must register again and get admin approval.
               </p>
               <p>
-                To withdraw a pending request, use <span className="mono">request_removal</span> with{' '}
-                <span className="mono">withdraw: true</span>.
+                To withdraw a pending request, use the settings page, or{' '}
+                <span className="mono">request_removal</span> with <span className="mono">withdraw: true</span>.
               </p>
             </div>
           </RailSection>

@@ -250,7 +250,7 @@ async function ownPage(request: Request, owner: string, name: string): Promise<R
  * that every page in the route tree is in MARKDOWN_ROUTES or here.
  */
 export const NO_MARKDOWN: Readonly<Record<string, string>> = {
-  '/$owner/$repo/settings': "A private form for the project's maintainers. Agents use project_status, update_project, and pause_project.",
+  '/$owner/$repo/settings': "A private form for the project's maintainers. Agents use project_status, update_project, pause_project, and request_removal.",
   '/maintainers_/add': 'A private form for a maintainer. Agents use register_project.',
   '/oauth/authorize':
     "A step in an agent's sign-in, for the person in a browser. The agent never reads it, and its page is for that one request.",

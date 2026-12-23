@@ -497,7 +497,29 @@ async function withdrawnByAnother(request: RemovalRequest | null): Promise<{ by:
   return { by: withdrawer.login, at: new Date(request.closedAt).toISOString() };
 }
 
-function removalAnswer(
+/** A repo's request to be removed that waits for an admin, and what one of its maintainers is told beside it. */
+export interface RemovalState {
+  /** Who asked, by their login now, and when, in ISO 8601. Null when no request waits. */
+  waiting: { by: string; at: string } | null;
+  onDoNotList: boolean;
+  /** Who withdrew the person's last request, when someone else did, and when. */
+  lastWithdrawn: { by: string; at: string } | null;
+}
+
+/**
+ * What the settings page shows of a repo's removal. The caller has checked
+ * that the person maintains the repo.
+ */
+export async function removalState(repo: string, githubId: number): Promise<RemovalState> {
+  const waiting = await getWaitingRemoval(env.DB, repo);
+  return {
+    waiting: waiting === null ? null : { by: await askerOf(waiting), at: new Date(waiting.requestedAt).toISOString() },
+    onDoNotList: (await getDoNotListEntry(env.DB, repo)) !== null,
+    lastWithdrawn: await withdrawnByAnother(await lastRemovalBy(env.DB, repo, githubId)),
+  };
+}
+
+function removalResult(
   repo: string,
   request: RemovalRequest | null,
   asker: string | null,
@@ -507,20 +529,23 @@ function removalAnswer(
     changed: boolean;
     lastWithdrawn: { by: string; at: string } | null;
   },
-): Answer {
-  return answer(
-    toolResult('request_removal', {
-      repo,
-      ...state,
-      requestedBy: asker,
-      requestedAt: request === null ? null : new Date(request.requestedAt).toISOString(),
-    }),
-  );
+): ToolOutputInput<'request_removal'> {
+  return {
+    repo,
+    ...state,
+    requestedBy: asker,
+    requestedAt: request === null ? null : new Date(request.requestedAt).toISOString(),
+  };
+}
+
+export async function requestRemoval(caller: Caller, input: ToolInput<'request_removal'>, now: number): Promise<Answer> {
+  return answer(toolResult('request_removal', await requestRemovalAs(caller, input, now)));
 }
 
 /**
- * Asks Good First Token's admins to remove a repo, or withdraws the request
- * that waits for it. The caller must be an admin or maintainer of it on
+ * The call shared by request_removal and a project's settings page. Asks Good
+ * First Token's admins to remove a repo, or withdraws the request that waits
+ * for it. The caller must be an admin or maintainer of it on
  * GitHub, asked with their own token, for either, and nothing else about the
  * repo counts: a project in any status, a listing made from its policy, a
  * repo whose pull requests are limited to collaborators or that is
@@ -531,11 +556,11 @@ function removalAnswer(
  * registration of it waits, which an admin's approval would take off the
  * list.
  */
-export async function requestRemoval(
+export async function requestRemovalAs(
   caller: Caller,
   input: ToolInput<'request_removal'>,
   now: number,
-): Promise<Answer> {
+): Promise<ToolOutputInput<'request_removal'>> {
   const found = await requirePermission(caller, 'manage_project', { repo: input.repo, takesName: true });
   // A project keeps the name it was added with, so the request takes that
   // name, and the admin removes the project by it. Otherwise GitHub's.
@@ -550,16 +575,16 @@ export async function requestRemoval(
   if (input.withdraw) {
     const withdrawn = await closeRemoval(env.DB, repo, { status: 'withdrawn', by: caller.githubId }, now);
     const asker = withdrawn === null ? null : await askerOf(withdrawn);
-    return removalAnswer(repo, withdrawn, asker, { waiting: false, onDoNotList, changed: withdrawn !== null, lastWithdrawn });
+    return removalResult(repo, withdrawn, asker, { waiting: false, onDoNotList, changed: withdrawn !== null, lastWithdrawn });
   }
 
   if (onDoNotList && project?.status !== 'pending') {
     const waiting = await getWaitingRemoval(env.DB, repo);
     const asker = waiting === null ? null : await askerOf(waiting);
-    return removalAnswer(repo, waiting, asker, { waiting: waiting !== null, onDoNotList, changed: false, lastWithdrawn });
+    return removalResult(repo, waiting, asker, { waiting: waiting !== null, onDoNotList, changed: false, lastWithdrawn });
   }
   const reason = input.reason ?? '';
   const { request, created } = await askRemoval(env.DB, { repo, reason, requestedBy: caller.githubId }, now);
   const asker = created ? caller.login : await askerOf(request);
-  return removalAnswer(request.repo, request, asker, { waiting: true, onDoNotList, changed: created, lastWithdrawn });
+  return removalResult(request.repo, request, asker, { waiting: true, onDoNotList, changed: created, lastWithdrawn });
 }

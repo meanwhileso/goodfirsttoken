@@ -9,12 +9,14 @@ import { siteOrigin } from '../auth/settings';
 import { pauseProjectAs, projectStatusAs } from '../mcp/maintainer';
 import { span } from '../span';
 import { gitHubFailure } from './github';
+import { askToBeRemoved, withdrawRemoval } from './removal-form';
 
-// The status panel's forms on a project's settings page: Pause, Resume, and
-// read issues now. They run pause_project and project_status with refresh as
-// the signed-in person, and send them back to the page with a signed notice
-// of what the form did, as /me's forms do. The rules are in
-// docs/how-it-works.md, under Managing a project.
+// The forms on a project's settings page that name an action: Pause, Resume,
+// and read issues now in the status panel, and removal-form.ts's Ask to be
+// removed and Withdraw. They run pause_project, project_status with refresh,
+// and request_removal as the signed-in person, and send them back to the page
+// with a signed notice of what the form did, as /me's forms do. The rules are
+// in docs/how-it-works.md, under Managing a project.
 
 const NOTHING = 'Nothing changed.';
 const MINUTE = 60_000;
@@ -88,6 +90,8 @@ async function run(caller: Caller, repo: string, form: FormData): Promise<string
     if (action === 'pause') return await pause(caller, repo, form.get('reason'), now);
     if (action === 'resume') return await resume(caller, repo, now);
     if (action === 'refresh') return await readIssues(caller, repo);
+    if (action === 'ask_removal') return await askToBeRemoved(caller, repo, form, now);
+    if (action === 'withdraw_removal') return await withdrawRemoval(caller, repo, now);
     return `${NOTHING} That form does nothing here.`;
   } catch (error) {
     // The page says why, since it asks GitHub for the person's role too.
@@ -97,7 +101,7 @@ async function run(caller: Caller, repo: string, form: FormData): Promise<string
   }
 }
 
-/** Answers a post of one of the status panel's forms, whose Origin is checked. */
+/** Answers a post of a form that names an action, whose Origin is checked. */
 export async function answerStatusForm(request: Request, repo: string, form: FormData): Promise<Response> {
   const path = `/${repo}/settings`;
   const { signedIn, setCookies } = await readSignedIn(request);

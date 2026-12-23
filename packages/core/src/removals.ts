@@ -3,8 +3,8 @@ import { foldLine, untrustedLine } from './characters';
 import { epochMs, githubId, id, repoName } from './primitives';
 
 // Maintainers' requests to be removed (spec section 4). A maintainer asks
-// from their agent with request_removal, and the request waits in the admin
-// queue until an admin removes the repo with admin_remove_project, or a
+// from their agent with request_removal, or on their project's settings page,
+// and the request waits in the admin queue until an admin removes the repo with admin_remove_project, or a
 // maintainer of the repo withdraws it.
 
 /** The longest reason a maintainer gives for asking to be removed. */

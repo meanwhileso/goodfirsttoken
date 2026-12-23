@@ -22,10 +22,11 @@ import { hasPage, onDoNotList } from '../project/shown';
 import { span } from '../span';
 import { gitHubFailure, labelRefused, refuseOtherOrigin } from './github';
 import { readFields, retryFields, settingsFields, settingsPatch, type SettingsFields } from './settings';
+import { NOTHING, readReason, removalPanel, unreadPanel, type RemovalDraft, type RemovalPanel } from './removal-form';
 import { answerStatusForm, statusNotice } from './status-form';
 
 // A project's settings page on the server: what it reads, and its settings
-// form's post. The status panel's forms are in status-form.ts. All of them
+// form's post. The forms that name an action are in status-form.ts. All of them
 // call the functions behind the maintainer's tools as the signed-in person, so
 // GitHub is asked for their role on every load and every post, and each rule
 // holds as it does from their agent.
@@ -45,6 +46,8 @@ export interface StatusPanel extends Pick<StatusOutput, 'status' | 'source' | 'c
   pause: { by: string | null; at: string; resumableBy: 'maintainers' | 'admins' } | null;
   /** Whether a maintainer can have its issues read now. */
   canRead: boolean;
+  /** Whether agents can claim its issues now. */
+  claimable: boolean;
   /** How long ago the sync last read every tagged issue, like `3 hours`, or null before it has. */
   issuesRead: string | null;
   /** Why the sync delisted it, as project_status says it. */
@@ -69,7 +72,7 @@ export interface Saved {
 
 export type SettingsPage = {
   repo: string;
-  /** What the status panel's last form did, when the page came back from one. */
+  /** What the last form that names an action did, when the page came back from one. */
   notice?: string | null;
 } & (
   | { state: 'signed_out'; next: string }
@@ -83,6 +86,8 @@ export type SettingsPage = {
       listing: ProjectSettings | null;
       /** Null for a listing, and for a rejected project, which registers again. */
       form: FormState | null;
+      /** Asking to be removed. Null when the project couldn't be read. */
+      removal: RemovalPanel | null;
       saved: Saved | null;
       error: string | null;
       projectUrl: string | null;
@@ -90,6 +95,9 @@ export type SettingsPage = {
 );
 
 export type SettingsPageResult = SettingsPage | { state: 'not_found' };
+
+/** A post the page answers in place: the settings form, or a reason for a removal that was refused. */
+type Posted = { settings: FormData } | { removal: RemovalDraft };
 
 type Attempt = { saved: Saved } | { form: FormState | null; error: string | null };
 
@@ -155,23 +163,24 @@ async function pauseOf(project: ProjectRecord, resumableBy: 'maintainers' | 'adm
 }
 
 /** The page on a load, or after a post of its form, rendered in place. */
-async function settingsPage(request: Request, repo: string, params: NoticeParams, form?: FormData): Promise<SettingsPage> {
+async function settingsPage(request: Request, repo: string, params: NoticeParams, posted?: Posted): Promise<SettingsPage> {
   setResponseHeader('cache-control', 'no-store');
   const { signedIn, setCookies } = await readSignedIn(request);
   for (const cookie of setCookies) appendResponseHeader('set-cookie', cookie);
   if (!signedIn) return { state: 'signed_out', repo, next: nextFor('settings', repo) };
 
   const notice = await statusNotice(signedIn, repo, params);
-  return { ...(await readPage(siteCaller(signedIn, siteOrigin(request)), repo, form)), notice };
+  return { ...(await readPage(siteCaller(signedIn, siteOrigin(request)), repo, posted)), notice };
 }
 
 /** What the page shows a signed-in person. */
-async function readPage(caller: Caller, repo: string, form?: FormData): Promise<SettingsPage> {
+async function readPage(caller: Caller, repo: string, posted?: Posted): Promise<SettingsPage> {
   const now = Date.now();
   const notMaintainer = `GitHub doesn't show you as an admin or maintainer of ${repo}.`;
+  const draft = posted && 'removal' in posted ? posted.removal : null;
   let attempt: Attempt | null = null;
   try {
-    attempt = form ? await save(caller, repo, form, now) : null;
+    attempt = posted && 'settings' in posted ? await save(caller, repo, posted.settings, now) : null;
     const shown = await projectStatusAs(caller, { repo, refresh: false }, now);
     if ('code' in shown) {
       if (shown.code === 'not_found') return { state: 'not_a_project', repo };
@@ -184,6 +193,7 @@ async function readPage(caller: Caller, repo: string, form?: FormData): Promise<
     const { settings } = project;
     const listed = output.source === 'policy';
     const tried = attempt && 'form' in attempt ? attempt : null;
+    const canRead = output.status === 'approved' && !(await onDoNotList(env.DB, project));
     const readOnly = listed || output.status === 'rejected';
     const fields = tried?.form ? retryFields(tried.form.loaded, tried.form.fields, settings) : settingsFields(settings);
     return {
@@ -198,23 +208,27 @@ async function readPage(caller: Caller, repo: string, form?: FormData): Promise<
         addedAt: new Date(project.addedAt).toISOString(),
         reason: output.statusReason,
         pause: await pauseOf(project, output.resumableBy ?? null),
-        canRead: output.status === 'approved' && !(await onDoNotList(env.DB, project)),
+        canRead,
+        claimable: canRead && !output.delisted,
         issuesRead: output.issuesReadAt === null ? null : span(output.issuesReadAt, now),
         delisted: output.delisted ? delistingText(output.delisted) : null,
       },
       listing: listed && output.status !== 'rejected' ? settings : null,
       form: readOnly ? null : { fields, loaded: settings, problems: tried?.form?.problems ?? [] },
+      removal: await removalPanel(project, caller.githubId, draft),
       saved: attempt && 'saved' in attempt ? attempt.saved : null,
-      error: tried && readOnly ? 'Nothing was saved.' : (tried?.error ?? null),
+      // The field is at the end of the page, and gone when a request waits by now.
+      error: draft ? `${NOTHING} ${draft.problem}` : tried && readOnly ? 'Nothing was saved.' : (tried?.error ?? null),
       projectUrl: (await hasPage(env.DB, project)) ? `/${project.repo}` : null,
     };
   } catch (error) {
     if (error instanceof PermissionRefused) return { state: 'refused', repo, message: notMaintainer };
     const message = gitHubFailure(error);
-    if (attempt === null) return { state: 'refused', repo, message };
     // GitHub stopped answering during a post. Keep what the person typed, or
     // say what was saved.
-    const unread = { state: 'project', repo, status: null, listing: null, projectUrl: null } as const;
+    const unread = { state: 'project', repo, status: null, listing: null, removal: null, projectUrl: null } as const;
+    if (draft) return { ...unread, form: null, removal: unreadPanel(draft), saved: null, error: `${NOTHING} ${message}` };
+    if (attempt === null) return { state: 'refused', repo, message };
     return 'saved' in attempt
       ? { ...unread, form: null, saved: attempt.saved, error: null }
       : { ...unread, form: attempt.form, saved: null, error: attempt.error ?? message };
@@ -227,12 +241,18 @@ export async function loadSettings(request: Request, owner: string, name: string
   return repo === null ? { state: 'not_found' } : settingsPage(request, repo, params);
 }
 
-/** Answers a post of the settings form, or of one of the status panel's forms, which name an action. */
+/** Answers a post of the settings form, or of a form that names an action. */
 export async function answerSettings(request: Request, owner: string, name: string): Promise<Response | SettingsPageResult> {
   const refused = refuseOtherOrigin(request);
   if (refused) return refused;
   const repo = repoFromPath(owner, name);
   if (repo === null) return { state: 'not_found' };
   const form = await request.formData().catch(() => new FormData());
-  return form.has('action') ? answerStatusForm(request, repo, form) : settingsPage(request, repo, {}, form);
+  if (!form.has('action')) return settingsPage(request, repo, {}, { settings: form });
+  // A reason that is too long shows its problem under the field, with the text kept.
+  if (form.get('action') === 'ask_removal') {
+    const read = readReason(repo, form);
+    if ('problem' in read) return settingsPage(request, repo, {}, { removal: read });
+  }
+  return answerStatusForm(request, repo, form);
 }
