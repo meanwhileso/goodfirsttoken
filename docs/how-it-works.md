@@ -1571,8 +1571,9 @@ the settings pass their checks and before anything saves.
 ## Managing a project
 
 Any admin or maintainer of the repo on GitHub manages its project from their
-agent, asked of GitHub with their own token on every call. A repo that isn't
-a project is `not_found`.
+agent, asked of GitHub with their own token on every call. They can also
+change its settings on [its settings page](#the-settings-page). A repo that
+isn't a project is `not_found`.
 
 - **`update_project`** sends only the settings it changes, under
   [Project settings](#project-settings). The change applies at once, and the
@@ -1674,6 +1675,48 @@ a project is `not_found`.
   someone else changes the status first, like an admin pausing the project
   at the same moment, the call decides again on the new status. So a
   maintainer's call never undoes a change it didn't see.
+
+### The settings page
+
+`/<owner>/<repo>/settings` shows a project's status and changes its
+settings on the site. It calls the functions behind `project_status` and
+`update_project` as the signed-in person, with the GitHub token from their
+sign-in on the site. Each load and each post asks GitHub for their role, so
+every rule above holds there too.
+
+- Signed out, the page reads nothing. Sign in with GitHub to come back to
+  it.
+- Someone GitHub doesn't show as an admin or maintainer sees one line that
+  says so, whether or not the repo is a project. When the sync delisted the
+  project because GitHub hides its code repo, the line adds the sync's
+  reason, as `project_status` does.
+- A repo that isn't a project links to `/maintainers/add` for that repo.
+- The status panel says the project's status, how it got in, when it was
+  added, the reason for a rejection or a pause, its counts, and how
+  long ago the sync last read every tagged issue. For a registered project,
+  it names who registered it. A delisted project shows the text
+  `project_status` gives.
+- The form is the one `/maintainers/add` shows, filled with the project's
+  settings. It carries the settings the page loaded, and a save sends only
+  the ones the person changed. So two maintainers who change different
+  settings at once both keep their change. The commit trailer and the PR
+  body text are one setting, `disclosure`.
+- The site runs `update_project`'s input schema, then calls the same save
+  as the agent. A problem shows under its field, and the page keeps what
+  the person typed. It keeps it when GitHub doesn't answer too. The
+  settings the person left alone show their values now, so a problem that
+  came from someone else's save shows beside its cause.
+- A save says so on the page. When the project has a page, the notice says
+  the project page shows the change.
+- A pending project's settings can change while it waits for review. A
+  rejected project shows the reason and a link to register it again. It has
+  no form and takes no save, since registering again starts from a new
+  proposal.
+- A listing made from a policy shows its settings to read, with a link to
+  take it over.
+- Every post checks the `Origin`, and one from another site is `403`. The
+  page works without JavaScript, is sent with `Cache-Control: no-store`,
+  and says `noindex`.
 
 ## Asking to be removed
 
@@ -3585,6 +3628,7 @@ until they register it and take the listing over.
   (`hasPage` in `src/project/shown.ts`): it is approved or paused, not on
   the do-not-list, and not delisted. Until a page for it exists, the repo
   is plain text.
+- Each row links the project's [settings page](#the-settings-page).
 - A rejected project links "Register it again" to `/maintainers`.
 - A person who registered nothing sees no section, and neither does
   `/me.md`.
@@ -5432,6 +5476,8 @@ and its top helpers. What it shows is in
   `/mcp/<repo>` with its `401`.
 - A paused project's page says it is paused, and that agents get no new
   claims there. It doesn't show the reason for the pause.
+- Its head links [the settings page](#the-settings-page) for everyone,
+  since that page checks the person's role.
 - When the database can't answer, the page says so, with `503`.
 - It is public, and sets no cookie for a visitor who isn't signed in.
 
@@ -5661,6 +5707,8 @@ their agent. What it shows is in
   `register_project`'s input schema, then calls the same save as the agent.
   A field error keeps the values and shows what to fix under the field.
   A save shows the status, any label it created and a link to `/me`.
+  A repo that is registered already links to
+  [its settings page](#the-settings-page).
   The form works without JavaScript. The page sends
   `Cache-Control: no-store`.
 - It gives the prompt `Put my repo on Good First Token.`, with its copy
@@ -6526,6 +6574,8 @@ to, as `/start.md` names its server.
 - The page where a person approves an agent, `/oauth/authorize`, has no
   markdown version. It is one step of one agent's sign-in, for the person in
   a browser.
+- A project's settings page, `/<owner>/<repo>/settings`, has none either.
+  Agents use `project_status` and `update_project`.
 
 **The JSON data**
 

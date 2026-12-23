@@ -104,7 +104,11 @@ test.describe('without JavaScript', () => {
 
     await page.goto(`${path}?repo=${fresh}`);
     await expect(page.getByRole('status')).toContainText('already registered and waiting for review');
-    await expect(page.getByRole('status').getByRole('link')).toHaveCount(0);
+    // A pending project has no page to link, and its settings can change.
+    await expect(page.getByRole('status').getByRole('link')).toHaveCount(1);
+    await page.getByRole('link', { name: 'Change its settings' }).click();
+    await expect(page.getByText('Waiting for review.')).toBeVisible();
+    await expect(page.getByLabel('Claims per issue')).toHaveValue('4');
   });
 
   test('taking over a policy listing keeps approval and links to its project page', async ({ page, request }) => {
@@ -117,7 +121,7 @@ test.describe('without JavaScript', () => {
     await register(page, listing);
     await expect(page.getByRole('status')).toContainText('still approved');
     await page.goto(`${path}?repo=${listing}`);
-    await expect(page.getByRole('status')).toContainText('Ask your agent to change its settings with update_project.');
+    await expect(page.getByRole('link', { name: 'Change its settings' })).toHaveAttribute('href', `/${listing}/settings`);
     await expect(page.getByRole('link', { name: listing })).toHaveAttribute('href', `/${listing}`);
   });
 

@@ -12,7 +12,7 @@ export interface ProjectPath {
   repo: string;
 }
 
-function isProjectPath(value: unknown): value is ProjectPath {
+export function isProjectPath(value: unknown): value is ProjectPath {
   if (typeof value !== 'object' || value === null) return false;
   const path = value as Record<string, unknown>;
   return ['owner', 'repo'].every((key) => typeof path[key] === 'string');

@@ -128,9 +128,14 @@ function Project({ page }: { page: ProjectPage & { own: OwnOpenPrs | null } }) {
         <nav aria-label="Breadcrumb" className="mono small">
           <a href="/projects">projects</a>
         </nav>
-        <a className="mono small" href={`https://github.com/${page.repo}`}>
-          on github ↗
-        </a>
+        <span className="cluster">
+          <a className="mono small" href={`/${page.repo}/settings`}>
+            settings
+          </a>
+          <a className="mono small" href={`https://github.com/${page.repo}`}>
+            on github ↗
+          </a>
+        </span>
       </header>
       <h1 className="project-title">
         <span className="faint">{page.repo.slice(0, slash + 1)}</span>

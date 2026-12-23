@@ -5,10 +5,9 @@ import { nextFor } from '../auth/next';
 import { PermissionRefused } from '../auth/permissions';
 import { readSignedIn, siteCaller } from '../auth/session';
 import { siteOrigin } from '../auth/settings';
-import { RepoFailed } from '../crawl/reads';
-import { GitHubError, GitHubUnreachable } from '../github';
 import { registerProjectAs } from '../mcp/maintainer';
 import { hasPage } from '../project/shown';
+import { gitHubFailure, labelRefused, refuseOtherOrigin } from './github';
 import { readFields, settingsFields, settingsInput, type SettingsFields } from './settings';
 
 type Proposal = ToolOutput<'register_project'>;
@@ -66,7 +65,7 @@ export async function registrationPage(request: Request, repo: string, form?: Fo
       }
       if (result.issueRepo) return retry(undefined, [{ field: 'issueRepo', message: result.message }]);
       if (result.githubMessage !== undefined) {
-        return retry(`${result.githubMessage} Create the goodfirsttoken label on GitHub, or pick another tag.`);
+        return retry(labelRefused(result.githubMessage));
       }
       // repo_not_eligible already names the reason and what to change on GitHub.
       return retry(result.message);
@@ -90,22 +89,13 @@ export async function registrationPage(request: Request, repo: string, form?: Fo
     if (error instanceof PermissionRefused) {
       return { state: 'refused', repo, message: `GitHub doesn't show you as an admin or maintainer of ${repo}. Ask someone who is to add it.` };
     }
-    if (error instanceof GitHubError && error.status === 401) {
-      return retry('GitHub no longer takes the token this site holds for you. Sign out and in again.');
-    }
-    if (error instanceof GitHubError || error instanceof GitHubUnreachable || error instanceof RepoFailed) {
-      return retry("GitHub didn't answer. Try again in a minute.");
-    }
-    throw error;
+    return retry(gitHubFailure(error));
   }
 }
 
 export async function answerRegistration(request: Request): Promise<Response | AddPage> {
-  if (request.headers.get('origin') !== siteOrigin(request)) {
-    return new Response('Refused: this form was sent from another site.\n', {
-      status: 403, headers: { 'cache-control': 'no-store' },
-    });
-  }
+  const refused = refuseOtherOrigin(request);
+  if (refused) return refused;
   const form = await request.formData().catch(() => new FormData());
   const repo = form.get('repo');
   return registrationPage(request, typeof repo === 'string' ? repo : '', form);

@@ -97,7 +97,7 @@ describe('your projects on /me', () => {
     expect(rejected).toContain('Oct 16');
     expect(rejected).toContain('Register it again');
     expect(rejected).toContain('href="/maintainers"');
-    expect(await markdown(browser)).toContain(`${NOTES}: rejected, "No tagged issues yet.", Oct 16. [Register it again](${ORIGIN}/maintainers)`);
+    expect(await markdown(browser)).toContain(`${NOTES}: rejected, "No tagged issues yet.", Oct 16, [settings](${ORIGIN}/${NOTES}/settings). [Register it again](${ORIGIN}/maintainers)`);
   });
 
   test("a project someone else registered doesn't show, and neither does one an admin listed from its policy", async () => {

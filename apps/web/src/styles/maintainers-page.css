@@ -1,5 +1,5 @@
-/* Layout for /maintainers and /maintainers/add. Their components are styled in
-   components.css. */
+/* Layout for /maintainers, /maintainers/add, and a project's settings page.
+   Their components are styled in components.css. */
 
 .maintainers { padding-top: 72px; }
 .maintainers__title { font-size: clamp(44px, 8vw, 100px); max-width: 11em; }
@@ -79,3 +79,11 @@
 @container page (max-width: 960px) {
   .settings-disclosure { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* A project's settings page: its status above the form, and a listing's settings to read. */
+.settings-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px 24px; }
+.settings-sign-in { margin-bottom: 16px; }
+.settings-status { margin-top: 40px; max-width: 44em; display: flex; flex-direction: column; gap: 6px; }
+.settings-status .marker { margin-bottom: 6px; }
+.settings-list { margin: 36px 0 0; }
+.settings-list dd { margin: 0; white-space: pre-line; }

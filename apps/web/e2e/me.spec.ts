@@ -544,7 +544,9 @@ test("a maintainer's registration shows on /me as waiting for review, then as re
     const row = projects.locator('.request-item').filter({ hasText: REGISTERED });
     await expect(row).toContainText('waiting for review');
     await expect(row).toContainText('registered');
-    await expect(row.getByRole('link')).toHaveCount(0);
+    // A pending project has no page, so the row links only its settings.
+    await expect(row.getByRole('link')).toHaveCount(1);
+    await expect(row.getByRole('link', { name: `Settings for ${REGISTERED}` })).toHaveAttribute('href', `/${REGISTERED}/settings`);
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 900 });
       await expect(row).toBeVisible();

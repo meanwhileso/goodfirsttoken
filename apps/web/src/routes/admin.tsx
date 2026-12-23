@@ -26,6 +26,7 @@ import { Quote } from '../components/Quote';
 import { SplitBadge, SplitBadges } from '../components/SplitBadge';
 import adminCss from '../styles/admin-page.css?url';
 import { routeHead } from '../readable/head';
+import { span } from '../span';
 
 // The admin pages (brand/brief-website.md), which replaced prototype/admin.html: the
 // maintainers' requests to be removed, the crawler's finds and the
@@ -63,25 +64,6 @@ export const Route = createFileRoute('/admin')({
 
 type QueueItem = ToolOutputInput<'admin_queue'>['items'][number];
 type Settings = QueueItem['settings'];
-
-const YEAR = 365 * 24 * 60 * 60 * 1000;
-const UNITS: [number, string][] = [
-  [YEAR, 'year'],
-  [30 * 24 * 60 * 60 * 1000, 'month'],
-  [24 * 60 * 60 * 1000, 'day'],
-  [60 * 60 * 1000, 'hour'],
-  [60 * 1000, 'minute'],
-];
-
-/** How long ago, like `3 hours`, from the time the page was read, so the server and the page agree. */
-function span(then: string, now: number): string {
-  const elapsed = Math.max(0, now - Date.parse(then));
-  for (const [size, unit] of UNITS) {
-    const n = Math.floor(elapsed / size);
-    if (n >= 1) return `${String(n)} ${unit}${n === 1 ? '' : 's'}`;
-  }
-  return 'under a minute';
-}
 
 function tierName(tier: PolicyListing['policy']['tier']): string {
   return tier === 'invites_agents' ? 'invites agents' : 'allows with conditions';

@@ -91,10 +91,14 @@ test('registration fixtures survive a reused server without resetting unrelated 
   expect(first).not.toBe(second);
   expect((await fetch(`${server.apiUrl}/repos/${first}expired`)).status).toBe(401);
   expect((await fetch(`${server.apiUrl}/repos/${second}tiny-lib`)).status).toBe(200);
+  const ledger = server.fake.state.repos['sample-owner/sample-ledger']?.id;
   await fetch(url, { method: 'DELETE', body: first });
   expect((await fetch(`${server.apiUrl}/repos/${first}tiny-lib`)).status).toBe(404);
   expect((await fetch(`${server.apiUrl}/repos/${second}tiny-lib`)).status).toBe(200);
   expect(server.fake.state.repos[repo]).toEqual(kept);
+  // The site keeps a repo's ID, so a later run needs the same repo.
+  expect(ledger).toBeDefined();
+  expect(server.fake.state.repos['sample-owner/sample-ledger']?.id).toBe(ledger);
 
   await fetch(`${server.webUrl}/_fake/reset`, { method: 'POST' });
   const afterReset = await prepare();

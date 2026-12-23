@@ -4,6 +4,7 @@ import {
   toolResult,
   updateProjectSettings,
   type DelistedShowing,
+  type FieldProblem,
   type ProjectRecord,
   type ProjectSettings,
   type ProjectStatus,
@@ -72,8 +73,12 @@ function refuse(code: RefusalCode, message: string): Answer {
   return answer(toolRefusal({ code, message }));
 }
 
+function noProject(repo: string): Refusal {
+  return { code: 'not_found', message: `${repo} is not a project on Good First Token. Register it with register_project.` };
+}
+
 function notAProject(repo: string): Answer {
-  return refuse('not_found', `${repo} is not a project on Good First Token. Register it with register_project.`);
+  return answer(toolRefusal(noProject(repo)));
 }
 
 /** The caller's GitHub token. requirePermission has checked there is one. */
@@ -258,24 +263,38 @@ export async function registerProjectAs(
   throw new Error(`${repo} kept changing while it was registered.`);
 }
 
+// The facts the settings page needs alongside update_project's refusal. Only
+// its code and message go to the agent.
+type UpdateRefusal = Refusal & { problems?: FieldProblem[]; githubMessage?: string; issueRepo?: boolean };
+
 export async function updateProject(caller: Caller, input: ToolInput<'update_project'>, now: number): Promise<Answer> {
+  const result = await updateProjectAs(caller, input, now);
+  return answer('code' in result ? toolRefusal(result) : toolResult('update_project', result));
+}
+
+/** The save shared by update_project and the form on a project's settings page. */
+export async function updateProjectAs(
+  caller: Caller,
+  input: ToolInput<'update_project'>,
+  now: number,
+): Promise<ToolOutputInput<'update_project'> | UpdateRefusal> {
   await requirePermission(caller, 'manage_project', { repo: input.repo });
   const project = await getProject(env.DB, input.repo);
-  if (project === null) return notAProject(input.repo);
+  if (project === null) return noProject(input.repo);
   // Replacing a listing's settings takes it over, which register_project does.
   if (project.source === 'policy') {
-    return refuse(
-      'listed_from_policy',
-      `${project.repo} is listed from its AI policy. Take it over with register_project and your settings, then change them with update_project.`,
-    );
+    return {
+      code: 'listed_from_policy',
+      message: `${project.repo} is listed from its AI policy. Take it over with register_project and your settings, then change them with update_project.`,
+    };
   }
   // Checked before GitHub is asked anything more, so bad settings change nothing there.
   const checked = updateProjectSettings(project.settings, input.settings);
-  if (!checked.ok) return answer(toolRefusal(invalidSettings(checked.problems)));
+  if (!checked.ok) return { ...invalidSettings(checked.problems), problems: checked.problems };
   // Every change to a project whose issues live in another repo needs that
   // repo too, since its settings decide which of the repo's issues agents get.
   const place = await checkIssueRepo(caller, project.repo, checked.value.issueRepo);
-  if (!place.ok) return answer(toolRefusal(place.refusal));
+  if (!place.ok) return { ...place.refusal, issueRepo: true };
   const patch =
     input.settings.issueRepo === undefined ? input.settings : { ...input.settings, issueRepo: place.issueRepo };
   // The label goes where the issues will live, when the change picks the tag or moves the issues.
@@ -283,20 +302,18 @@ export async function updateProject(caller: Caller, input: ToolInput<'update_pro
   const created = moves
     ? await labelsFor(await tokenOf(caller), place.issueRepo ?? project.repo, checked.value.tags, 'update_project')
     : [];
-  if (!Array.isArray(created)) return answer(toolRefusal(created));
+  if (!Array.isArray(created)) return created;
 
   const change = await changeSettings(env.DB, project.repo, patch, caller.githubId, now, place.issueRepoId);
-  if (change === null) return notAProject(input.repo);
-  if (!change.ok) return answer(toolRefusal(invalidSettings(change.problems)));
-  return answer(
-    toolResult('update_project', {
-      repo: change.project.repo,
-      status: change.project.status,
-      settings: change.project.settings,
-      changed: change.changed,
-      createdLabels: created,
-    }),
-  );
+  if (change === null) return noProject(input.repo);
+  if (!change.ok) return { ...invalidSettings(change.problems), problems: change.problems };
+  return {
+    repo: change.project.repo,
+    status: change.project.status,
+    settings: change.project.settings,
+    changed: change.changed,
+    createdLabels: created,
+  };
 }
 
 /** Whether an issue's labels include one of the project's tags and none of its excluded tags. */
@@ -326,25 +343,45 @@ async function hiddenCodeRepo(repo: string): Promise<string | null> {
   return delisted.reason;
 }
 
+// The project's record goes beside the answer, for the settings page to say
+// who added the project and when. `delisted` is the sync's reason, when the
+// refusal carries it. Neither goes to the agent on its own.
+type StatusAnswer = { output: ToolOutputInput<'project_status'>; project: ProjectRecord };
+type StatusRefusal = Refusal & { delisted?: string };
+
+export async function projectStatus(caller: Caller, input: ToolInput<'project_status'>, now: number): Promise<Answer> {
+  const result = await projectStatusAs(caller, input, now);
+  return answer('code' in result ? toolRefusal(result) : toolResult('project_status', result.output));
+}
+
 /**
- * Answers with the project's status and activity. With `refresh`, it first
+ * The read shared by project_status and a project's settings page: the
+ * project's status and activity. With `refresh`, it first
  * reads an approved project's tagged issues from GitHub with the service
  * token, at most once every 10 minutes for the project. Only the repo's
  * admins and maintainers get this far, so no one else can spend the token.
  * A caller refused because GitHub no longer shows the code repo hears that
  * the sync delisted the project, and why.
  */
-export async function projectStatus(caller: Caller, input: ToolInput<'project_status'>, now: number): Promise<Answer> {
+export async function projectStatusAs(
+  caller: Caller,
+  input: ToolInput<'project_status'>,
+  now: number,
+): Promise<StatusAnswer | StatusRefusal> {
   try {
     await requirePermission(caller, 'manage_project', { repo: input.repo });
   } catch (error) {
     if (!(error instanceof PermissionRefused) || error.code !== 'not_maintainer') throw error;
     const reason = await hiddenCodeRepo(input.repo);
     if (reason === null) throw error;
-    return refuse(error.code, `${error.message} Good First Token delisted this project: ${reason}`);
+    return {
+      code: error.code,
+      message: `${error.message} Good First Token delisted this project: ${reason}`,
+      delisted: reason,
+    };
   }
   let project = await getProject(env.DB, input.repo);
-  if (project === null) return notAProject(input.repo);
+  if (project === null) return noProject(input.repo);
   let refresh: Awaited<ReturnType<typeof refreshIssues>> | null = null;
   if (input.refresh) {
     refresh = await refreshIssues(env, project);
@@ -360,27 +397,26 @@ export async function projectStatus(caller: Caller, input: ToolInput<'project_st
   // The mark as it stands after any refresh, which reads the repos first.
   const delisted = await readDelisting(env.DB, project, sync);
   const { settings } = project;
-  return answer(
-    toolResult('project_status', {
-      repo: project.repo,
-      status: project.status,
-      source: project.source,
-      statusReason: project.statusReason,
-      settings,
-      counts: {
-        // Nothing cached from a delisted project's repos shows, its count included.
-        taggedIssues: delisted === null ? issues.filter((issue) => isTagged(issue.labels, settings)).length : null,
-        working,
-        openPrs: prs.open,
-        merged: prs.merged,
-      },
-      issuesReadAt: sync?.readAt == null ? null : new Date(sync.readAt).toISOString(),
-      refresh,
-      delisted,
-      resumableBy: resumableBy(project),
-      fromPost: project.policy?.maintainerPost !== undefined,
-    }),
-  );
+  const output: StatusAnswer['output'] = {
+    repo: project.repo,
+    status: project.status,
+    source: project.source,
+    statusReason: project.statusReason,
+    settings,
+    counts: {
+      // Nothing cached from a delisted project's repos shows, its count included.
+      taggedIssues: delisted === null ? issues.filter((issue) => isTagged(issue.labels, settings)).length : null,
+      working,
+      openPrs: prs.open,
+      merged: prs.merged,
+    },
+    issuesReadAt: sync?.readAt == null ? null : new Date(sync.readAt).toISOString(),
+    refresh,
+    delisted,
+    resumableBy: resumableBy(project),
+    fromPost: project.policy?.maintainerPost !== undefined,
+  };
+  return { output, project };
 }
 
 function pauseAnswer(project: ProjectRecord, changed: boolean): Answer {

@@ -123,7 +123,8 @@ export function numbered<T>(items: readonly T[], render: (item: T) => string): s
     .join('\n');
 }
 
-const SETTING_LABELS: Record<SettingKey, string> = {
+/** Each setting's name, in the order the settings are shown. */
+export const SETTING_LABELS: Record<SettingKey, string> = {
   tags: 'Tags',
   excludedTags: 'Excluded tags',
   issueRepo: 'Issue repo',
@@ -145,7 +146,8 @@ export function describeDisclosure(settings: ProjectSettings): string {
   return inBody ?? '';
 }
 
-function settingValue(settings: ProjectSettings, key: SettingKey, quoteLabels: boolean): string {
+/** A setting's value in words. The notes for agents only say whether there are any. */
+export function settingValue(settings: ProjectSettings, key: SettingKey, quoteLabels = false): string {
   const labels = (names: readonly string[]) => listOrNone(quoteLabels ? names.map((name) => JSON.stringify(name)) : names);
   switch (key) {
     case 'tags':

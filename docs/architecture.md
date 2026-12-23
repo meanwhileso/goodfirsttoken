@@ -993,6 +993,8 @@ The rules are in [how-it-works.md](how-it-works.md#your-queue-on-me).
 | `src/auth/notice-params.ts` | The notice and its signature as they ride in the address, with no imports, so pages can use them |
 | `src/routes/maintainers.tsx` | `/maintainers`, which reads nothing, with its layout in `src/styles/maintainers-page.css` |
 | `src/routes/maintainers_.add.tsx` | `/maintainers/add`, the proposal and save. `src/maintainers/page.ts` calls `registerProjectAs` with the site sign-in. `src/maintainers/SettingsForm.tsx` shows the settings and any field errors |
+| `src/routes/$owner.$repo.settings.tsx` | `/<owner>/<repo>/settings`, a project's status and its settings form. `src/maintainers/project-settings.ts` calls `projectStatusAs` and `updateProjectAs` with the site sign-in. `settingsPatch` in `src/maintainers/settings.ts` finds what the person changed |
+| `src/maintainers/github.ts` | What both forms say when GitHub can't answer, and their `Origin` check |
 
 - **One set of rules.** The review queue is `readyToOpen` in
   `src/mcp/submit.ts`, the one `my_work` lists. Open PR is `openPrAs` there,
@@ -4401,7 +4403,9 @@ and Playwright run it as a local HTTP server.
   run its own repos and GitHub refusals. It runs after the skills tests,
   which may reset a reused fake. `DELETE /_fake/registration` takes the
   prefix from the response and removes just that run's repos by name
-  and ID.
+  and ID. A run also adds the archived repo behind the seed's delisted
+  project when the fake has none. So the settings page's tests, which need
+  that repo, run after the registration tests.
 - **It behaves like GitHub where the app depends on it.** Writes need push
   access. A fork belongs to whoever's token made it, and forking again
   returns the same fork. GitHub makes a new fork in the background, so for
