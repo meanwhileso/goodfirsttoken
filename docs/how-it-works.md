@@ -1696,11 +1696,11 @@ every rule above holds there too.
   the ones the person changed. So two maintainers who change different
   settings at once both keep their change. The commit trailer and the PR
   body text are one setting, `disclosure`.
-- The site runs `update_project`'s input schema, then calls the same save as
-  the agent. A problem shows under its field, and the page keeps what the
-  person typed. It keeps it when GitHub doesn't answer too. The settings
-  the person left alone show their values now, so a problem that came from
-  someone else's save shows beside its cause.
+- The site runs `update_project`'s input schema, then calls the same save
+  as the agent. A problem shows under its field, and the page keeps what
+  the person typed. It keeps it when GitHub doesn't answer too. The
+  settings the person left alone show their values now, so a problem that
+  came from someone else's save shows beside its cause.
 - A save says so on the page. When the project has a page, the notice says
   the project page shows the change.
 - A pending project's settings can change while it waits for review. A
@@ -1710,8 +1710,8 @@ every rule above holds there too.
 - A listing made from a policy shows its settings to read, with a link to
   take it over.
 - Every post checks the `Origin`, and one from another site is `403`. The
-  page works without JavaScript, is sent with `Cache-Control: no-store`, and
-  says `noindex`.
+  page works without JavaScript, is sent with `Cache-Control: no-store`,
+  and says `noindex`.
 
 ## Asking to be removed
 
