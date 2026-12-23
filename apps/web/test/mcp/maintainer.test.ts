@@ -3,6 +3,8 @@ import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   addPr,
+  addRequest,
+  blockDonor,
   createProject,
   getProject,
   listProjectsByIssueRepo,
@@ -159,6 +161,28 @@ async function approve(repo: string): Promise<void> {
 }
 
 describe('register_project', () => {
+  test('a proposal counts requests across a rename and names no requester', async () => {
+    const agent = await connectAgent(github, 'octo-maintainer');
+    const repoId = sampleRepo(HARBOR).id;
+    const now = Date.now();
+    const donor = { githubId: 3001, login: 'early-requester' };
+    await savePerson(env.DB, donor, now);
+    await savePerson(env.DB, admin, now);
+    await addRequest(env.DB, { repoId, repo: 'old/name', githubId: donor.githubId }, now);
+    await addRequest(env.DB, { repoId: sampleRepo(TOOLS).id, repo: HARBOR, githubId: admin.githubId }, now);
+
+    const result = await call(agent, 'register_project', { repo: HARBOR });
+
+    expect(result.structuredContent).toMatchObject({ saved: false, requests: 1 });
+    expect(textOf(result)).toContain('1 person asked for this repo on Good First Token.');
+    expect(JSON.stringify(result)).not.toContain(donor.login);
+
+    await blockDonor(env.DB, { githubId: donor.githubId, blockedBy: admin.githubId, reason: null }, now + 1);
+    const empty = await call(agent, 'register_project', { repo: HARBOR });
+    expect(empty.structuredContent).toMatchObject({ requests: 0 });
+    expect(textOf(empty)).not.toContain('asked for this repo');
+  });
+
   test('with no settings, it proposes settings from the repo, with the reasons, and saves nothing', async () => {
     const agent = await connectAgent(github, 'octo-maintainer');
 

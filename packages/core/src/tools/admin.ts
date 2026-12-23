@@ -36,6 +36,7 @@ import {
   type ProjectSettingsPatch,
 } from '../projects';
 import { keptRemovalReason, MAX_REMOVALS_WITHDRAWN } from '../removals';
+import { MAX_REQUESTERS_SHOWN } from '../requests';
 import { delistingSchema, delistingText, type Delisting } from './shared';
 import { defineTool } from './spec';
 import { indent, lines, numbered, plural, renderSettings, when } from './text';
@@ -118,6 +119,8 @@ const queueItemSchema = z.object({
   repo: repoName,
   /** The maintainer who registered it or asked to remove it, or null for what Good First Token found. */
   requestedBy: githubLogin.nullable(),
+  /** Live requests for a registration or crawler find, with the oldest requesters first. */
+  requests: z.object({ count, logins: z.array(githubLogin).max(MAX_REQUESTERS_SHOWN) }).optional(),
   requestedAt: isoTime,
   /** The repo's facts from GitHub, or null when GitHub didn't give them. */
   facts: repoFactsSchema.nullable(),
@@ -365,6 +368,14 @@ export function removalProjectNote(repo: string, project: { status: ProjectStatu
   return `Its project is ${project.status}, ${source}.`;
 }
 
+/** The line below a registration's or find's facts, shared by admin_queue and /admin. */
+export function requestersNote(requests: QueueItem['requests']): string | null {
+  if (!requests || requests.count === 0) return null;
+  const names = requests.logins.map((login) => `@${login}`).join(', ');
+  const more = requests.count - requests.logins.length;
+  return `requested by ${plural(requests.count, 'person', 'people')}: ${names}${more > 0 ? `, and ${String(more)} more` : ''}`;
+}
+
 /** What a registration or crawler find says while a request to remove the same repo waits. */
 export function removalWaitsNote(kind: QueueItem['kind']): string {
   const blocked = kind === 'registration' ? "can't be approved" : "can't be listed";
@@ -577,6 +588,7 @@ function renderQueueItem(item: QueueItem): string {
       : item.factsMissing === 'no_answer'
         ? `GitHub didn't answer when asked about ${item.repo}. Read the queue again for its facts.`
         : `GitHub showed no public repo named ${item.repo} when asked.`,
+    requestersNote(item.requests),
     item.onDoNotList && doNotListNote(item.kind),
     item.removalWaits && item.kind !== 'removal' && removalWaitsNote(item.kind),
     item.kind !== 'removal' && item.removalsWithdrawn.map(removalWithdrawnNote).join('\n'),

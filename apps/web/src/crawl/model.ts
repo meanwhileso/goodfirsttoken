@@ -12,6 +12,7 @@ import {
 } from '../db';
 import { readsSame, docsBytes, findTier, MAX_DOCS_BYTES, utcDay, type Share } from './reader';
 import { READER_VERSION } from './reader/version';
+import type { FoundRepo } from './reads';
 import type { PolicyFile, RepoLabel } from './rules';
 
 // The crawl consumer's half of the model policy reader
@@ -77,6 +78,7 @@ export async function readerStatus(db: D1Database, now: number): Promise<ReaderS
 /** A repo read whole, with what the staging needs. */
 export interface ReadRepo {
   name: string;
+  identity: FoundRepo['identity'];
   branch: string | null;
   commit: string | null;
   standing: RepoFacts | null;
@@ -151,7 +153,7 @@ async function stage(deps: StageDeps, run: ReaderRun, reads: SharedReads, what: 
       docsHash: what.hash,
       commit: repo.commit,
       branch: repo.branch,
-      facts: repo.standing,
+      facts: what.purpose === 'seed' && repo.identity ? { ...repo.standing, repoId: repo.identity.id } : repo.standing,
       vouch: repo.vouch,
       labels,
       files: what.files,

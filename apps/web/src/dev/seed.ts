@@ -11,6 +11,8 @@ import {
   getBlock,
   getClaim,
   getLiveRequest,
+  getProject,
+  getWaitingCandidate,
   listIssueClaims,
   listPolicyChanges,
   listWakes,
@@ -110,10 +112,14 @@ export async function seedSampleWork(): Promise<{
 
   let projects = 0;
   for (const project of SAMPLE_PROJECTS) {
+    // Read each queue item's ID only once. The fake limits anonymous reads.
+    const pending = project.status === 'pending' && !(await getProject(env.DB, project.repo));
+    const found = pending ? await readRepo('', project.repo) : null;
     const made = await createProject(
       env.DB,
       {
         repo: project.repo,
+        repoIds: found ? { repo: found.id } : undefined,
         status: project.status,
         source: project.policy ? 'policy' : 'registered',
         policy: project.policy ?? null,
@@ -143,12 +149,14 @@ export async function seedSampleWork(): Promise<{
 
   let candidates = 0;
   for (const candidate of SAMPLE_CANDIDATES) {
+    if (await getWaitingCandidate(env.DB, candidate.repo)) continue;
     const year = 365 * DAY_MS;
     const found = await addCandidate(
       env.DB,
       {
         repo: candidate.repo,
         facts: {
+          repoId: (await readRepo('', candidate.repo))?.id,
           stars: candidate.stars,
           createdAt: now - candidate.createdYearsAgo * year,
           pushedAt: now - candidate.pushedHoursAgo * HOUR_MS,

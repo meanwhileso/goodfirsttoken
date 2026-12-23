@@ -83,6 +83,11 @@ function refreshText(outcome: RefreshOutcome): string {
   }
 }
 
+/** A proposal tells the maintainer how many people asked, without naming them. */
+export function requestCountNote(requests: number | undefined): string | null {
+  return requests ? `${plural(requests, 'person', 'people')} asked for this repo on Good First Token.` : null;
+}
+
 export const registerProject = defineTool({
   audience: 'maintainer',
   description:
@@ -102,6 +107,8 @@ export const registerProject = defineTool({
     saved: z.boolean(),
     /** What saving a proposal would replace, or null for a new repo or a completed save. */
     replaces: z.enum(['listing', 'rejected']).nullable().default(null),
+    /** Live requests for the repo. Only a proposal includes this count. */
+    requests: count.optional(),
     /**
      * The status once saved: `pending` for a new registration or one
      * registered again, or the status a listing made from a policy keeps when
@@ -123,6 +130,7 @@ export const registerProject = defineTool({
         )
       : lines(
           `Proposed settings for ${out.repo}. Nothing is saved yet.`,
+          requestCountNote(out.requests),
           out.replaces === 'listing' && "Your settings will replace the policy listing's settings.",
           out.replaces === 'rejected' && 'Registering again sends this rejected repo back for review.',
           renderSettings(out.settings, out.reasons),

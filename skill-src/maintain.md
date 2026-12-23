@@ -59,7 +59,9 @@ only.
 1. Call `register_project` with `repo` alone. It saves nothing and creates
    nothing. It answers with proposed settings, read from the repo's labels,
    CONTRIBUTING, AI policy file, AGENTS.md, and PR template, with the
-   reason for each setting it proposed from them.
+   reason for each setting it proposed from them. When `requests` is
+   above zero, tell the maintainer how many people asked for this repo
+   on Good First Token.
 2. Show the maintainer every setting as the result lists it, with its
    reason. Explain each from Settings below. Ask them to confirm or change
    each one. Always ask about these three:

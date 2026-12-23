@@ -9,6 +9,7 @@ import {
   removalProjectNote,
   removalWaitsNote,
   removalWithdrawnNote,
+  requestersNote,
   type ToolOutputInput,
 } from '@goodfirsttoken/core';
 import { createFileRoute, Link, notFound, redirect } from '@tanstack/react-router';
@@ -372,6 +373,11 @@ function DiscoveryEvidence({ item }: { item: QueueItem }) {
   );
 }
 
+function Requesters({ item }: { item: QueueItem }) {
+  const note = requestersNote(item.requests);
+  return note && <p className="admin-item__requests small">{note}</p>;
+}
+
 function Candidate({ item, now, signInAgain }: { item: QueueItem; now: number; signInAgain: boolean }) {
   const titleId = useId();
   const tagsId = useId();
@@ -387,6 +393,7 @@ function Candidate({ item, now, signInAgain }: { item: QueueItem; now: number; s
         <span className="mono small muted">found {span(item.requestedAt, now)} ago</span>
       </div>
       <Facts item={item} now={now} signInAgain={signInAgain} />
+      <Requesters item={item} />
       <Steering item={item} />
       <DiscoveryEvidence item={item} />
       {policy && (
@@ -463,6 +470,7 @@ function Registration({ item, now, signInAgain }: { item: QueueItem; now: number
         </span>
       </div>
       <Facts item={item} now={now} signInAgain={signInAgain} />
+      <Requesters item={item} />
       <DoNotListNote item={item} />
       <RemovalWaitsNote item={item} />
       <Block label="settings they chose">

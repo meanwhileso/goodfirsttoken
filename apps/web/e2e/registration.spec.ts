@@ -46,6 +46,24 @@ async function register(page: Page, repo: string) {
 test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 
+  test('a maintainer sees how many people asked after signing in, and the proposal names nobody', async ({ page }) => {
+    const repo = prefix + 'try-layout';
+    for (const login of ['lena', 'kenji']) {
+      const donor = await connectAgent(SITE, runAddress(), login);
+      try {
+        const result = await donor.callTool({ name: 'request_repo', arguments: { repo } });
+        expect(result.structuredContent).toMatchObject({ requested: true });
+      } finally {
+        await donor.close();
+      }
+    }
+    await page.goto(`${path}?repo=${repo}`);
+    await expect(page.getByText(/asked for this repo/)).toHaveCount(0);
+    await signIn(page);
+    await expect(page.getByText('2 people asked for this repo on Good First Token.')).toBeVisible();
+    expect(await page.content()).not.toMatch(/\b(lena|kenji)\b/);
+  });
+
   test('a signed-out maintainer adds a repo, corrects a field and sends it for review', async ({ page }) => {
     const fresh = prefix + 'tiny-lib';
     await page.goto('/');
@@ -57,6 +75,7 @@ test.describe('without JavaScript', () => {
     await expect(page.getByRole('heading', { name: `Add ${fresh}` })).toBeVisible();
     await signIn(page);
     expect(new URL(page.url()).searchParams.get('repo')).toBe(fresh);
+    await expect(page.getByText(/asked for this repo/)).toHaveCount(0);
     await expect(page.getByText('CONTRIBUTING.md names the Assisted-by trailer')).toBeVisible();
     await expect(page.getByText('The repo has no labels.', { exact: true })).toBeVisible();
     await expect(page.getByLabel('goodfirsttoken')).toBeChecked();

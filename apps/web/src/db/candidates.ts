@@ -27,6 +27,7 @@ import { checkTime, fromJson, newId } from './shared';
 interface CandidateRow {
   id: string;
   repo: string;
+  repo_id: number | null;
   found_at: number;
   stars: number;
   repo_created_at: number;
@@ -59,6 +60,7 @@ function toCandidate(row: CandidateRow): CrawlCandidate {
       repo: row.repo,
       foundAt: row.found_at,
       facts: {
+        repoId: row.repo_id ?? undefined,
         stars: row.stars,
         createdAt: row.repo_created_at,
         pushedAt: row.repo_pushed_at,
@@ -135,8 +137,8 @@ export async function addCandidate(
     .prepare(
       `INSERT INTO crawl_candidates (id, repo, found_at, stars, repo_created_at, repo_pushed_at,
          owner_created_at, policy_quote, policy_url, policy_tier, settings, suggested_tags, sources, ai_sentences,
-         more_ai_sentences, status, decided_by, decided_at, reason, fingerprint, docs_hash, made_by, rules_tier)
-       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, 'waiting', NULL, NULL, NULL, ?16, ?17, ?18, ?19
+         more_ai_sentences, status, decided_by, decided_at, reason, fingerprint, docs_hash, made_by, rules_tier, repo_id)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, 'waiting', NULL, NULL, NULL, ?16, ?17, ?18, ?19, ?20
        WHERE NOT EXISTS (SELECT 1 FROM do_not_list WHERE repo = ?2)
        ON CONFLICT DO NOTHING`,
     )
@@ -160,6 +162,7 @@ export async function addCandidate(
       c.docsHash,
       c.madeBy,
       c.rulesTier,
+      c.facts.repoId ?? null,
     )
     .run();
   return result.meta.changes === 1 ? c : null;

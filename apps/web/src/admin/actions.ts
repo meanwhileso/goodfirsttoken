@@ -62,11 +62,13 @@ import {
   listSelfPausedProjects,
   listWaitingRemovals,
   relistFromPolicy,
+  repoRequesters,
   setProjectStatusFrom,
   projectWithRepoId,
   statusHistory,
   storedRepoIds,
   unblockDonor,
+  type PendingProject,
   type SelfPausedProject,
   withdrawnByOthers,
   type RepoIds,
@@ -175,12 +177,13 @@ async function removalsOf(
   };
 }
 
-async function registrationItem(token: string | null, project: ProjectRecord, changeId: number): Promise<QueueItem> {
-  const [maintainer, facts, doNotList, removals] = await Promise.all([
+async function registrationItem(token: string | null, { project, changeId, repoId }: PendingProject): Promise<QueueItem> {
+  const [maintainer, facts, doNotList, removals, requests] = await Promise.all([
     getPerson(env.DB, project.addedBy),
     factsFromGitHub(token, project.repo),
     getDoNotListEntry(env.DB, project.repo),
     removalsOf(project.repo),
+    repoRequesters(env.DB, repoId),
   ]);
   if (maintainer === null) throw new Error(`${project.repo} was added by someone who isn't recorded.`);
   return {
@@ -189,6 +192,7 @@ async function registrationItem(token: string | null, project: ProjectRecord, ch
     repo: project.repo,
     requestedBy: maintainer.login,
     requestedAt: iso(project.statusChangedAt),
+    requests,
     facts: 'standing' in facts ? factsOf(facts.standing) : null,
     factsMissing: 'missing' in facts ? facts.missing : null,
     settings: project.settings,
@@ -243,11 +247,12 @@ function heldOf(held: Held | null): QueueItem['held'] {
 }
 
 async function candidateItem(candidate: CrawlCandidate, now: number): Promise<QueueItem> {
-  const [doNotList, removals, seed, modelReading] = await Promise.all([
+  const [doNotList, removals, seed, modelReading, requests] = await Promise.all([
     getDoNotListEntry(env.DB, candidate.repo),
     removalsOf(candidate.repo),
     getSeed(env.DB, candidate.repo),
     getModelReadingOf(env.DB, candidate.repo, candidate.docsHash),
+    repoRequesters(env.DB, candidate.facts.repoId ?? null),
   ]);
   return {
     id: candidate.id,
@@ -257,6 +262,7 @@ async function candidateItem(candidate: CrawlCandidate, now: number): Promise<Qu
     repo: candidate.repo,
     requestedBy: null,
     requestedAt: iso(candidate.foundAt),
+    requests,
     facts: factsOf(candidate.facts),
     factsMissing: null,
     settings: candidate.settings,
@@ -433,12 +439,12 @@ export async function queuePage(
     wants('policy_change') ? listPolicyChanges(env.DB, 'waiting').then((all) => all.filter(asked)) : [],
   ]);
   const waiting: Waiting[] = [
-    ...pending.map(({ project, changeId }) => ({
+    ...pending.map((registration) => ({
       kind: 'registration' as const,
-      at: iso(project.statusChangedAt),
-      repo: project.repo,
-      id: registrationId(changeId),
-      build: () => registrationItem(token, project, changeId),
+      at: iso(registration.project.statusChangedAt),
+      repo: registration.project.repo,
+      id: registrationId(registration.changeId),
+      build: () => registrationItem(token, registration),
     })),
     ...candidates.map((candidate) => ({
       kind: 'candidate' as const,

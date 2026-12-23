@@ -23,6 +23,7 @@ import {
   changeSettings,
   closeRemoval,
   countProjectPrs,
+  countRepoRequests,
   countWorkingClaims,
   createProject,
   dropWaitingPolicyChange,
@@ -206,7 +207,11 @@ export async function registerProjectAs(
   if (existing !== null && registeredAlready(existing)) return alreadyRegistered(existing);
 
   if (input.settings === undefined) {
-    const [labels, docs] = await Promise.all([readLabels(token, repo), readDocs(token, repo)]);
+    const [labels, docs, requests] = await Promise.all([
+      readLabels(token, repo),
+      readDocs(token, repo),
+      countRepoRequests(env.DB, found.id),
+    ]);
     const checked = await checkLabels(env.DB, { caller: caller.githubId, repo, labels, now });
     const { settings, reasons } = proposeSettings(
       labels.map((label) => label.name),
@@ -215,6 +220,7 @@ export async function registerProjectAs(
     );
     return {
       repo, saved: false, status: null, settings, reasons, createdLabels: [], noLabels: labels.length === 0,
+      requests,
       replaces: existing === null ? null : replaces(existing),
     };
   }

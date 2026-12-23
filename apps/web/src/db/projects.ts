@@ -849,8 +849,18 @@ export async function settingsHistory(db: D1Database, repo: string): Promise<Set
 /** A project waiting for an admin, with the ID of the status change that put it in the queue. */
 export interface PendingProject {
   project: ProjectRecord;
+  /** GitHub's ID for the code repo, null for a project stored before IDs. */
+  repoId: number | null;
   /** The project's latest status change, which made it pending. */
   changeId: number;
+}
+
+function toPendingProject(row: ProjectRow, changeId: number): PendingProject {
+  return {
+    project: toProject(row),
+    repoId: row.repo_id === null ? null : mustParse(githubRepoId, row.repo_id, 'repoId'),
+    changeId: mustParse(count, changeId, 'changeId'),
+  };
 }
 
 /**
@@ -869,7 +879,7 @@ export async function listPendingProjects(db: D1Database): Promise<PendingProjec
        ORDER BY p.status_changed_at, p.repo`,
     )
     .all<ProjectRow & { change_id: number }>();
-  return results.map((row) => ({ project: toProject(row), changeId: mustParse(count, row.change_id, 'changeId') }));
+  return results.map((row) => toPendingProject(row, row.change_id));
 }
 
 /**
@@ -888,7 +898,7 @@ export async function getPendingProject(db: D1Database, changeId: number): Promi
     )
     .bind(change)
     .first<ProjectRow>();
-  return row === null ? null : { project: toProject(row), changeId: change };
+  return row === null ? null : toPendingProject(row, change);
 }
 
 /** Every project listed from its written AI policy, whatever its status, the oldest listing first. */

@@ -1,4 +1,4 @@
-import { productName } from '@goodfirsttoken/core';
+import { productName, requestCountNote } from '@goodfirsttoken/core';
 import { createFileRoute } from '@tanstack/react-router';
 import { SiteNav } from '../auth/SiteNav';
 import { Button } from '../components/Button';
@@ -35,11 +35,13 @@ export const Route = createFileRoute('/maintainers_/add')({
 
 function AddRepo() {
   const page = Route.useLoaderData();
+  const requests = page.state === 'form' && requestCountNote(page.requests);
   return (
     <>
       <SiteNav current="maintainers" />
       <main className="wrap account registration">
         <h1 className="account__title">Add {page.state === 'invalid' ? 'a repo' : page.repo}</h1>
+        {requests && <p className="account__note">{requests}</p>}
         {page.state === 'invalid' && <RepoForm repo={page.repo} error={page.message} />}
         {page.state === 'signed_out' && (
           <form method="post" action="/auth/sign-in">

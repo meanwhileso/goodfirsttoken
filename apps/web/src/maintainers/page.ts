@@ -25,6 +25,7 @@ export type AddPage = { repo: string } & (
       problems: FieldProblem[];
       reasons: Proposal['reasons'];
       replaces: Proposal['replaces'];
+      requests?: number;
       message?: string;
     }
 );
@@ -83,7 +84,7 @@ export async function registrationPage(request: Request, repo: string, form?: Fo
     );
     return {
       state: 'form', repo: data.repo, fields: settingsFields(data.settings),
-      reasons, replaces: data.replaces, problems: [],
+      reasons, replaces: data.replaces, requests: data.requests, problems: [],
     };
   } catch (error) {
     if (error instanceof PermissionRefused) {
