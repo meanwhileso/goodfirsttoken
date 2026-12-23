@@ -126,6 +126,9 @@ To have the listing removed instead, see Ask to be removed.
 3. Changes apply at once and show on the project page with who made them.
    Tell the maintainer which settings the result lists in `changed`.
 
+The maintainer can also change them on Good First Token's site. The page is
+`/<owner>/<repo>/settings`, and they sign in with GitHub there.
+
 ## Pause and resume
 
 - Pause: call `pause_project` with `repo`, and `reason` when the maintainer
