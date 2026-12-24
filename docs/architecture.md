@@ -3608,8 +3608,8 @@ and count the hour's reads in one place. The rules are in
   progress skips the issues it read earlier in the pass, so it can't be
   counted on to read the issue again.
 - **A maintainer's refresh** is `project_status` with `refresh`, or "read
-  issues now" on the project's settings page. It runs inside the MCP call or
-  the page's post, so it gets few calls, under The budget in
+  issues now" on the project's settings page. It runs inside the MCP call
+  or the page's post, so it gets few calls, under The budget in
   [how-it-works.md](how-it-works.md#tagged-issues). `takeRefresh` records
   the refresh and takes the hold in one statement, only when no refresh
   started in the last 10 minutes and no run holds the project, so two
@@ -4408,8 +4408,8 @@ and Playwright run it as a local HTTP server.
   and ID. A run also adds the archived repo behind the seed's delisted
   project when the fake has none. So the settings page's tests, which need
   that repo, run after the registration tests. A run also makes the fake
-  take `LOCAL_SERVICE_TOKEN`, which `playwright.config.ts` gives the site as
-  `GH_SERVICE_TOKEN`, so the settings page's tests can read a project's
+  take `LOCAL_SERVICE_TOKEN`, which `playwright.config.ts` gives the site
+  as `GH_SERVICE_TOKEN`, so the settings page's tests can read a project's
   issues. The rest of the time the fake refuses it, and the site reads
   nothing with it.
 - **It behaves like GitHub where the app depends on it.** Writes need push

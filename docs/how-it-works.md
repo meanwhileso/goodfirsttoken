@@ -1697,24 +1697,25 @@ each post asks GitHub for their role, so every rule above holds there too.
   long ago the sync last read every tagged issue. For a registered project,
   it names who registered it. A delisted project shows the text
   `project_status` gives.
-- An approved project has Pause, with an optional reason. A paused one shows
-  who paused it, by their login now, on which day, and the reason. A pause
-  Good First Token made on its own shows Good First Token.
+- An approved project has Pause, with an optional reason. A paused one
+  shows who paused it, by their login now, on which day, and the reason. A
+  pause Good First Token made on its own shows Good First Token.
 - Resume shows when `project_status` says the project's maintainers can
   resume it. Otherwise the panel says only an admin can. When a resume
   needs the issue repo and the person isn't an admin or maintainer there,
   the page says so and changes nothing.
-- "read issues now" calls `project_status` with `refresh`, and the page says
-  what the read did in the tool's words. Within 10 minutes of the last
-  refresh, it says when the issues were read and when to try again. When not
-  every issue has been read since that refresh started, it says so. The
+- "read issues now" calls `project_status` with `refresh`, and the page
+  says what the read did in the tool's words. Within 10 minutes of the last
+  refresh, it says when the issues were read and when to try again. When
+  not every issue has been read since that refresh started, it says so. The
   button shows only for an approved project
   whose repo and issue repo are off the do-not-list, since a refresh reads
   nothing for any other.
-- Pause, Resume, and "read issues now" send the person back to the page with
-  a notice, signed for them and the project, as on `/me`. The notice shows
-  even when GitHub doesn't answer for the rest of the page. Someone whose
-  sign-in ended meanwhile changes nothing, and the page asks them to sign in.
+- Pause, Resume, and "read issues now" send the person back to the page
+  with a notice, signed for them and the project, as on `/me`. The notice
+  shows even when GitHub doesn't answer for the rest of the page. Someone
+  whose sign-in ended meanwhile changes nothing, and the page asks them to
+  sign in.
 - The form is the one `/maintainers/add` shows, filled with the project's
   settings. It carries the settings the page loaded, and a save sends only
   the ones the person changed. So two maintainers who change different
