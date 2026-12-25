@@ -17,6 +17,7 @@ import {
   addSeed,
   addToDoNotList,
   blockDonor,
+  createProject,
   markSeedsHandled,
   getBlock,
   getCandidate,
@@ -28,8 +29,10 @@ import {
   setProjectStatus,
   settingsHistory,
   statusHistory,
+  storedRepoIds,
   withdrawOwnRequest,
 } from '../../src/db';
+import { liveRequests } from '../../src/requests/request';
 import { startGitHub } from '../auth/helpers';
 import { emptyDatabase } from '../db/helpers';
 import { knowServiceToken, SERVICE_LOGIN } from '../sync/helpers';
@@ -516,7 +519,30 @@ describe('admin_decide on a registration', () => {
     expect(queue.structuredContent).toEqual({ items: [], more: 0, next: null, held: false });
   });
 
-  test('a registration keeps the settings its maintainer chose: approving one with settings or a tier is refused', async () => {
+  test('approving a registration stored without a repo ID stores it, so the requester sees it as listed on /me', async () => {
+  const now = Date.now();
+  await savePerson(env.DB, { githubId: 1008, login: 'octo-maintainer' }, now);
+  await savePerson(env.DB, { githubId: 1001, login: 'priya' }, now);
+  await createProject(
+    env.DB,
+    { repo: HARBOR, status: 'pending', source: 'registered', policy: null, settings: { tags: ['help wanted'] }, addedBy: 1008 },
+    now,
+  );
+  await addRequest(env.DB, { repoId: sampleRepo(HARBOR).id, repo: HARBOR, githubId: 1001 }, now);
+  expect(await liveRequests(env.DB, 1001, 'https://example.test')).toMatchObject([{ repo: HARBOR, status: 'not_listed' }]);
+  const admin = await connectAgent(github, ADMIN.login);
+  const id = await queueId(admin, HARBOR);
+
+  const approved = await call(admin, 'admin_decide', { id, decision: 'approve' });
+
+  expect(approved.structuredContent).toEqual({ repo: HARBOR, kind: 'registration', status: 'approved', delisted: null });
+  expect(await storedRepoIds(env.DB, [HARBOR])).toMatchObject([{ role: 'code', id: sampleRepo(HARBOR).id }]);
+  expect(await liveRequests(env.DB, 1001, 'https://example.test')).toMatchObject([
+    { repo: HARBOR, status: 'listed', projectUrl: `https://example.test/${HARBOR}` },
+  ]);
+});
+
+test('a registration keeps the settings its maintainer chose: approving one with settings or a tier is refused', async () => {
     await registerHarbor();
     const admin = await connectAgent(github, ADMIN.login);
     const id = await queueId(admin, HARBOR);
