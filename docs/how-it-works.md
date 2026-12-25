@@ -1572,8 +1572,9 @@ the settings pass their checks and before anything saves.
 
 Any admin or maintainer of the repo on GitHub manages its project from their
 agent, asked of GitHub with their own token on every call. They can also
-change its settings on [its settings page](#the-settings-page). A repo that
-isn't a project is `not_found`.
+change its settings, pause and resume it, and have its tagged issues read
+now on [its settings page](#the-settings-page). A repo that isn't a project
+is `not_found`.
 
 - **`update_project`** sends only the settings it changes, under
   [Project settings](#project-settings). The change applies at once, and the
@@ -1678,11 +1679,11 @@ isn't a project is `not_found`.
 
 ### The settings page
 
-`/<owner>/<repo>/settings` shows a project's status and changes its
-settings on the site. It calls the functions behind `project_status` and
-`update_project` as the signed-in person, with the GitHub token from their
-sign-in on the site. Each load and each post asks GitHub for their role, so
-every rule above holds there too.
+`/<owner>/<repo>/settings` shows a project's status, changes its settings,
+and pauses and resumes it on the site. It calls the functions behind
+`project_status`, `update_project`, and `pause_project` as the signed-in
+person, with the GitHub token from their sign-in on the site. Each load and
+each post asks GitHub for their role, so every rule above holds there too.
 
 - Signed out, the page reads nothing. Sign in with GitHub to come back to
   it.
@@ -1696,6 +1697,25 @@ every rule above holds there too.
   long ago the sync last read every tagged issue. For a registered project,
   it names who registered it. A delisted project shows the text
   `project_status` gives.
+- An approved project has Pause, with an optional reason. A paused one
+  shows who paused it, by their login now, on which day, and the reason. A
+  pause Good First Token made on its own shows Good First Token.
+- Resume shows when `project_status` says the project's maintainers can
+  resume it. Otherwise the panel says only an admin can. When a resume
+  needs the issue repo and the person isn't an admin or maintainer there,
+  the page says so and changes nothing.
+- "read issues now" calls `project_status` with `refresh`, and the page
+  says what the read did in the tool's words. Within 10 minutes of the last
+  refresh, it says when the issues were read and when to try again. When
+  not every issue has been read since that refresh started, it says so. The
+  button shows only for an approved project
+  whose repo and issue repo are off the do-not-list, since a refresh reads
+  nothing for any other.
+- Pause, Resume, and "read issues now" send the person back to the page
+  with a notice, signed for them and the project, as on `/me`. The notice
+  shows even when GitHub doesn't answer for the rest of the page. Someone
+  whose sign-in ended meanwhile changes nothing, and the page asks them to
+  sign in.
 - The form is the one `/maintainers/add` shows, filled with the project's
   settings. It carries the settings the page loaded, and a save sends only
   the ones the person changed. So two maintainers who change different
@@ -6575,7 +6595,7 @@ to, as `/start.md` names its server.
   markdown version. It is one step of one agent's sign-in, for the person in
   a browser.
 - A project's settings page, `/<owner>/<repo>/settings`, has none either.
-  Agents use `project_status` and `update_project`.
+  Agents use `project_status`, `update_project`, and `pause_project`.
 
 **The JSON data**
 

@@ -120,6 +120,8 @@ The maintainer can also change them on Good First Token's site. The page is
   the pause. `admins` means Good First Token or one of its admins paused the
   project, and only an admin can resume it. `project_status` has their
   reason.
+- The maintainer can also pause and resume the project on its settings
+  page, `/<owner>/<repo>/settings`.
 
 ## Delisted by the sync
 

@@ -1,4 +1,5 @@
 import type { GitHubFake } from './index.ts';
+import { LOCAL_SERVICE_TOKEN } from './local.ts';
 
 const LEDGER = 'sample-owner/sample-ledger';
 
@@ -26,6 +27,9 @@ export function registrationFixtures() {
         const ledger = Object.values(fake.state.repos).find((repo) => repo.id === id);
         if (ledger) Object.assign(ledger, { archived: true, createdAt: '2024-01-01T00:00:00Z' });
       }
+      // The settings page's tests have the site read a project's issues. The
+      // token ends with the last run.
+      fake.state.tokens[LOCAL_SERVICE_TOKEN] = { login: 'sample-sync-bot', scopes: [], clientId: null };
       const closed = fake.state.repos[prefix + 'no-pulls'];
       if (closed) closed.hasPullRequests = false;
       runs.set(prefix, repos);
@@ -36,6 +40,7 @@ export function registrationFixtures() {
         if (fake.state.repos[repo]?.id === id) fake.deleteRepo(repo);
       }
       runs.delete(prefix);
+      if (runs.size === 0) Reflect.deleteProperty(fake.state.tokens, LOCAL_SERVICE_TOKEN);
     },
     refusal(method: string, path: string) {
       for (const prefix of runs.keys()) {

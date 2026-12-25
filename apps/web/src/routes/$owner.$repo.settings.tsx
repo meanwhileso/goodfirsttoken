@@ -1,6 +1,8 @@
-import { productName } from '@goodfirsttoken/core';
+import { MAX_PAUSE_REASON, productName } from '@goodfirsttoken/core';
 import { plural } from '@goodfirsttoken/core/text';
-import { createFileRoute, notFound } from '@tanstack/react-router';
+import { createFileRoute, Link, notFound } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
+import { noticeParams } from '../auth/notice-params';
 import { SiteNav } from '../auth/SiteNav';
 import { Button } from '../components/Button';
 import { Footer } from '../components/Footer';
@@ -15,9 +17,12 @@ import accountCss from '../styles/account-page.css?url';
 import maintainersCss from '../styles/maintainers-page.css?url';
 
 // A project's settings, for its maintainers: its status, as project_status
-// says it, and the form /maintainers/add shows, which saves through
-// update_project. The rules are in src/maintainers/project-settings.ts.
+// says it, with Pause, Resume, and read issues now, and the form
+// /maintainers/add shows, which saves through update_project. The rules are
+// in src/maintainers/project-settings.ts and src/maintainers/status-form.ts.
 export const Route = createFileRoute('/$owner/$repo/settings')({
+  validateSearch: (search: Record<string, unknown>): { notice?: string; sig?: string } => noticeParams(search),
+  loaderDeps: ({ search }) => search,
   server: {
     handlers: {
       POST: async ({ request, params, next }) => {
@@ -27,8 +32,8 @@ export const Route = createFileRoute('/$owner/$repo/settings')({
       },
     },
   },
-  loader: async ({ params, serverContext }) => {
-    const page = serverContext?.settings ?? (await getSettings({ data: params }));
+  loader: async ({ params, deps, serverContext }) => {
+    const page = serverContext?.settings ?? (await getSettings({ data: { ...params, ...deps } }));
     if (page.state === 'not_found') throw notFound();
     return page;
   },
@@ -56,6 +61,7 @@ function NotFoundSettings() {
 
 function ProjectSettingsRoute() {
   const page = Route.useLoaderData();
+  const params = Route.useParams();
   const add = `/maintainers/add?repo=${page.repo}`;
   return (
     <>
@@ -67,6 +73,14 @@ function ProjectSettingsRoute() {
             <a className="mono small" href={page.projectUrl}>project page ↗</a>
           )}
         </header>
+        {page.notice != null && (
+          <p className="account__notice" role="status">
+            {page.notice}{' '}
+            <Link to="/$owner/$repo/settings" params={params} className="mono small">
+              dismiss
+            </Link>
+          </p>
+        )}
         {page.state === 'signed_out' && (
           <form method="post" action="/auth/sign-in">
             <input type="hidden" name="next" value={page.next} />
@@ -93,7 +107,7 @@ function Project({ page, add }: { page: Extract<SettingsPage, { state: 'project'
     <>
       {page.saved && <SavedNotice saved={page.saved} hasPage={page.projectUrl !== null} read={status !== null} />}
       {page.error !== null && <p className="account__error" role="alert">{page.error}</p>}
-      {status && <Status status={status} />}
+      {status && <Status repo={page.repo} status={status} />}
       {status?.status === 'rejected' && (
         <p className="account__note"><a href={add}>{REGISTER_AGAIN}</a></p>
       )}
@@ -139,8 +153,18 @@ function day(time: string): string {
   return new Date(time).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 }
 
-function Status({ status }: { status: StatusPanel }) {
-  const { counts } = status;
+/** One of the panel's forms, which src/maintainers/status-form.ts answers. */
+function StatusForm({ repo, action, children }: { repo: string; action: 'pause' | 'resume' | 'refresh'; children: ReactNode }) {
+  return (
+    <form method="post" action={`/${repo}/settings`}>
+      <input type="hidden" name="action" value={action} />
+      {children}
+    </form>
+  );
+}
+
+function Status({ repo, status }: { repo: string; status: StatusPanel }) {
+  const { counts, pause } = status;
   const how =
     status.source === 'registered'
       ? `registered by ${status.registeredBy === null ? 'its maintainers' : `@${status.registeredBy}`}`
@@ -150,11 +174,17 @@ function Status({ status }: { status: StatusPanel }) {
   return (
     <section className="settings-status">
       <Marker as="h2">status</Marker>
+      {pause !== null && (
+        <p>
+          paused by {pause.by === null ? productName : `@${pause.by}`} on <time dateTime={pause.at}>{day(pause.at)}</time>
+          {status.reason !== null && <> · &ldquo;{status.reason}&rdquo;</>}
+        </p>
+      )}
       <p>
-        {status.status} · {how} · added <time dateTime={status.addedAt}>{day(status.addedAt)}</time>
+        {pause === null && `${status.status} · `}{how} · added <time dateTime={status.addedAt}>{day(status.addedAt)}</time>
       </p>
       {status.status === 'pending' && <p>Waiting for review.</p>}
-      {status.reason !== null && <p>Reason: {status.reason}</p>}
+      {pause === null && status.reason !== null && <p>Reason: {status.reason}</p>}
       {status.delisted !== null && <p>{status.delisted}</p>}
       <p>
         {[
@@ -164,11 +194,31 @@ function Status({ status }: { status: StatusPanel }) {
           `${counts.merged.toLocaleString('en-US')} merged`,
         ].filter((part) => part !== null).join(' · ')}
       </p>
-      <p className="muted">
-        {status.issuesRead === null
-          ? "The sync hasn't read every tagged issue yet."
-          : `The sync read every tagged issue ${status.issuesRead} ago.`}
-      </p>
+      <div className="settings-status__row">
+        <p className="muted">
+          {status.issuesRead === null
+            ? "The sync hasn't read every tagged issue yet."
+            : `The sync read every tagged issue ${status.issuesRead} ago.`}
+        </p>
+        {status.canRead && (
+          <StatusForm repo={repo} action="refresh">
+            <Button type="submit" size="sm">read issues now</Button>
+          </StatusForm>
+        )}
+      </div>
+      {status.status === 'approved' && (
+        <StatusForm repo={repo} action="pause">
+          <Button type="submit" size="sm">pause</Button>
+          <label htmlFor="pause-reason">reason (optional)</label>
+          <input className="account-input" id="pause-reason" name="reason" maxLength={MAX_PAUSE_REASON} />
+        </StatusForm>
+      )}
+      {pause?.resumableBy === 'maintainers' && (
+        <StatusForm repo={repo} action="resume">
+          <Button type="submit" size="sm">resume</Button>
+        </StatusForm>
+      )}
+      {pause?.resumableBy === 'admins' && <p>Only an admin can resume it.</p>}
     </section>
   );
 }

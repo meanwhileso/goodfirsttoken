@@ -1,4 +1,4 @@
-import { LOCAL_WEB_URL } from '@goodfirsttoken/github-fake/local';
+import { LOCAL_SERVICE_TOKEN, LOCAL_WEB_URL } from '@goodfirsttoken/github-fake/local';
 import { defineConfig, devices } from '@playwright/test';
 import { SITE, STATIC_HOST } from './e2e/hosts';
 
@@ -84,7 +84,7 @@ export default defineConfig({
     },
     {
       command: 'node scripts/migrate-local.mjs --fresh && pnpm build && pnpm preview',
-      env: { STATIC_ORIGIN: STATIC_HOST, LOCAL_STATE_DIR: E2E_STATE },
+      env: { STATIC_ORIGIN: STATIC_HOST, LOCAL_STATE_DIR: E2E_STATE, GH_SERVICE_TOKEN: LOCAL_SERVICE_TOKEN },
       url: `${SITE}/healthz`,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,

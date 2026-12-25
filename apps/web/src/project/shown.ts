@@ -47,7 +47,7 @@ function delistingOf(sync: IssueSync | null, listed: boolean): Delisting | null 
  * Whether the project's repo, or the repo where its issues live, has an
  * entry of its own on the do-not-list, as in the homepage's query.
  */
-async function onDoNotList(db: D1Database, project: ProjectRecord): Promise<boolean> {
+export async function onDoNotList(db: D1Database, project: ProjectRecord): Promise<boolean> {
   const repos = new Set([project.repo, project.settings.issueRepo ?? project.repo].map((repo) => repo.toLowerCase()));
   const entries = await Promise.all([...repos].map((repo) => getDoNotListEntry(db, repo)));
   return entries.some((entry) => entry !== null);

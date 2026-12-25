@@ -10,7 +10,6 @@ import {
   type ProjectStatus,
   type Refusal,
   type RemovalRequest,
-  type RefusalCode,
   type ToolInput,
   type ToolOutputInput,
   type ToolRefusal,
@@ -69,16 +68,8 @@ function answer(result: ToolResult<unknown> | ToolRefusal): Answer {
   return { ...result };
 }
 
-function refuse(code: RefusalCode, message: string): Answer {
-  return answer(toolRefusal({ code, message }));
-}
-
 function noProject(repo: string): Refusal {
   return { code: 'not_found', message: `${repo} is not a project on Good First Token. Register it with register_project.` };
-}
-
-function notAProject(repo: string): Answer {
-  return answer(toolRefusal(noProject(repo)));
 }
 
 /** The caller's GitHub token. requirePermission has checked there is one. */
@@ -343,10 +334,11 @@ async function hiddenCodeRepo(repo: string): Promise<string | null> {
   return delisted.reason;
 }
 
-// The project's record goes beside the answer, for the settings page to say
-// who added the project and when. `delisted` is the sync's reason, when the
-// refusal carries it. Neither goes to the agent on its own.
-type StatusAnswer = { output: ToolOutputInput<'project_status'>; project: ProjectRecord };
+// The project's record and the start of its last refresh go beside the
+// answer, for the settings page to say who added the project and when issues
+// can be read again. `delisted` is the sync's reason, when the refusal
+// carries it. None of them goes to the agent on its own.
+type StatusAnswer = { output: ToolOutputInput<'project_status'>; project: ProjectRecord; refreshedAt: number | null };
 type StatusRefusal = Refusal & { delisted?: string };
 
 export async function projectStatus(caller: Caller, input: ToolInput<'project_status'>, now: number): Promise<Answer> {
@@ -416,64 +408,75 @@ export async function projectStatusAs(
     resumableBy: resumableBy(project),
     fromPost: project.policy?.maintainerPost !== undefined,
   };
-  return { output, project };
+  return { output, project, refreshedAt: sync?.refreshedAt ?? null };
 }
 
-function pauseAnswer(project: ProjectRecord, changed: boolean): Answer {
-  return answer(
-    toolResult('pause_project', { repo: project.repo, status: project.status, changed, resumableBy: resumableBy(project) }),
-  );
+function pauseResult(project: ProjectRecord, changed: boolean): ToolOutputInput<'pause_project'> {
+  return { repo: project.repo, status: project.status, changed, resumableBy: resumableBy(project) };
 }
 
-function notOpen(project: ProjectRecord): Answer {
+function notOpen(project: ProjectRecord): Refusal {
   const why =
     project.status === 'rejected'
       ? `${project.repo} was rejected, so agents can't claim its issues.`
       : `${project.repo} is pending, so agents can't claim its issues yet.`;
-  return refuse('project_not_open', `${why} Only an approved project can be paused.`);
+  return { code: 'project_not_open', message: `${why} Only an approved project can be paused.` };
 }
 
 /** How many times a pause or resume is decided again when the status changed while it ran. */
 const STATUS_ATTEMPTS = 5;
 
+// The issue repo goes beside a refusal made for it, for the settings page to
+// name. Only the code and message go to the agent.
+type PauseRefusal = Refusal & { issueRepo?: string };
+
+export async function pauseProject(caller: Caller, input: ToolInput<'pause_project'>, now: number): Promise<Answer> {
+  const result = await pauseProjectAs(caller, input, now);
+  return answer('code' in result ? toolRefusal(result) : toolResult('pause_project', result));
+}
+
 /**
- * Pauses an approved project, or resumes a paused one. A resume goes back to
- * the status the project had before the pause, so it never approves a
- * project. A pause Good First Token or one of its admins made stays until an
+ * The change shared by pause_project and a project's settings page. Pauses an
+ * approved project, or resumes a paused one. A resume goes back to the
+ * status the project had before the pause, so it never approves a project. A pause Good First Token or one of its admins made stays until an
  * admin lifts it. Each change lands only on the status it was decided on, so
  * an admin's change that lands meanwhile is never overwritten. The call then
  * decides again on the new status.
  */
-export async function pauseProject(caller: Caller, input: ToolInput<'pause_project'>, now: number): Promise<Answer> {
+export async function pauseProjectAs(
+  caller: Caller,
+  input: ToolInput<'pause_project'>,
+  now: number,
+): Promise<ToolOutputInput<'pause_project'> | PauseRefusal> {
   await requirePermission(caller, 'manage_project', { repo: input.repo });
   for (let attempt = 0; attempt < STATUS_ATTEMPTS; attempt++) {
     const project = await getProject(env.DB, input.repo);
-    if (project === null) return notAProject(input.repo);
+    if (project === null) return noProject(input.repo);
     let change: { status: ProjectStatus; reason: string | null };
     if (input.paused) {
       // Pausing again changes nothing, so a maintainer never takes over someone else's pause.
-      if (project.status === 'paused') return pauseAnswer(project, false);
+      if (project.status === 'paused') return pauseResult(project, false);
       if (project.status !== 'approved') return notOpen(project);
       change = { status: 'paused', reason: input.reason ?? null };
     } else {
-      if (project.status !== 'paused') return pauseAnswer(project, false);
+      if (project.status !== 'paused') return pauseResult(project, false);
       if (resumableBy(project) === 'admins') {
         try {
           await requirePermission(caller, 'pause_any_project');
         } catch (error) {
           if (!(error instanceof PermissionRefused)) throw error;
           const who = project.statusChangedBy === null ? 'Good First Token' : 'A Good First Token admin';
-          return refuse(error.code, `${who} paused ${project.repo}. Only Good First Token's admins can resume it.`);
+          return { code: error.code, message: `${who} paused ${project.repo}. Only Good First Token's admins can resume it.` };
         }
       }
       // A resume makes the issue repo's issues claimable again, so it needs
       // that repo too. A pause only stops work, so it needs the code repo alone.
       const place = await checkIssueRepo(caller, project.repo, project.settings.issueRepo);
-      if (!place.ok) return answer(toolRefusal(place.refusal));
+      if (!place.ok) return { ...place.refusal, issueRepo: project.settings.issueRepo ?? project.repo };
       change = statusBeforePause(await statusHistory(env.DB, project.repo));
     }
     const updated = await setProjectStatusFrom(env.DB, project, { ...change, changedBy: caller.githubId }, now);
-    if (updated !== null) return pauseAnswer(updated, true);
+    if (updated !== null) return pauseResult(updated, true);
   }
   throw new Error(`${input.repo} kept changing status while it was paused or resumed.`);
 }

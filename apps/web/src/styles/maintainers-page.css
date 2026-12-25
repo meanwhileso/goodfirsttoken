@@ -85,5 +85,10 @@
 .settings-sign-in { margin-bottom: 16px; }
 .settings-status { margin-top: 40px; max-width: 44em; display: flex; flex-direction: column; gap: 6px; }
 .settings-status .marker { margin-bottom: 6px; }
+.settings-status form { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 8px; }
+.settings-status form label { font: 500 14px var(--font-mono); }
+.settings-status form .account-input { flex: 1 1 14em; min-width: 0; }
+.settings-status__row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 24px; }
+.settings-status__row form { margin-top: 0; }
 .settings-list { margin: 36px 0 0; }
 .settings-list dd { margin: 0; white-space: pre-line; }

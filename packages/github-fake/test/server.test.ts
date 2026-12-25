@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, expect, test } from 'vitest';
 import type { RecordedCall } from '../src/index.ts';
+import { LOCAL_SERVICE_TOKEN } from '../src/local.ts';
 import { startGitHubFakeServer, type RunningFake } from '../src/server.ts';
 
 const run = promisify(execFile);
@@ -103,6 +104,21 @@ test('registration fixtures survive a reused server without resetting unrelated 
   await fetch(`${server.webUrl}/_fake/reset`, { method: 'POST' });
   const afterReset = await prepare();
   expect((await fetch(`${server.apiUrl}/repos/${afterReset}no-pulls`)).status).toBe(200);
+});
+
+test('the stand-in service token works only while a run of the registration fixtures is on', async () => {
+  const server = await start();
+  const url = `${server.webUrl}/_fake/registration`;
+  const status = async () =>
+    (await fetch(`${server.apiUrl}/user`, { headers: { authorization: `Bearer ${LOCAL_SERVICE_TOKEN}` } })).status;
+  const prepare = async () => ((await (await fetch(url, { method: 'POST' })).json()) as { prefix: string }).prefix;
+  expect(await status()).toBe(401);
+  const first = await prepare();
+  const second = await prepare();
+  await fetch(url, { method: 'DELETE', body: first });
+  expect(await status()).toBe(200);
+  await fetch(url, { method: 'DELETE', body: second });
+  expect(await status()).toBe(401);
 });
 
 test('pnpm seed with no fake running removes the saved state, so the next start is sample data', async () => {

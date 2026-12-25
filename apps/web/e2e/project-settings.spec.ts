@@ -126,6 +126,48 @@ test.describe('without JavaScript', () => {
     await save(page);
     // A pending project has no page for the notice to point at.
     await expect(page.getByRole('status')).toHaveText('Saved.');
+    await expect(page.getByRole('button', { name: 'pause' })).toHaveCount(0);
+  });
+
+  test('a maintainer pauses the project with a reason, and resumes it', async ({ page }) => {
+    await open(page, approved);
+    await page.getByLabel('reason (optional)').fill('Taking a break.');
+    await page.getByRole('button', { name: 'pause' }).click();
+    await expect(page.getByRole('status')).toHaveText(
+      `Paused ${approved}. Agents get no new claims on it until a maintainer resumes it. dismiss`,
+    );
+    await expect(page.locator('.settings-status')).toContainText(new RegExp(`paused by @${MAINTAINER} on .+ · “Taking a break\\.”`));
+    await page.goto(`/${approved}`);
+    await expect(page.locator('main')).toContainText('Paused. Agents get no new claims here until it resumes.');
+
+    await page.goto(settingsOf(approved));
+    await page.getByRole('button', { name: 'resume' }).click();
+    await expect(page.getByRole('status')).toHaveText(`Resumed ${approved}. Status: approved. dismiss`);
+    await expect(page.getByRole('button', { name: 'pause' })).toBeVisible();
+  });
+
+  test('a maintainer has the tagged issues read now, and a second read says when to try again', async ({ page }) => {
+    await open(page, approved);
+    await page.getByRole('button', { name: 'read issues now' }).click();
+    await expect(page.getByRole('status')).toHaveText('Read its tagged issues from GitHub just now. dismiss');
+    await expect(page.getByText('The sync read every tagged issue under a minute ago.')).toBeVisible();
+    await page.getByRole('button', { name: 'read issues now' }).click();
+    await expect(page.getByRole('status')).toHaveText(/^Issues were read .+ ago\. Try again in \d+ minutes\. dismiss$/);
+  });
+
+  test("a pause by an admin shows who made it and why, and the maintainer can't resume it", async ({ page }) => {
+    const admin = await connectAgent(SITE, runAddress(), ADMIN);
+    try {
+      await call(admin, 'admin_pause_project', { repo: approved, reason: 'Checking a report.' });
+      await open(page, approved);
+      const status = page.locator('.settings-status');
+      await expect(status).toContainText(new RegExp(`paused by @${ADMIN} on .+ · “Checking a report\\.”`));
+      await expect(status).toContainText('Only an admin can resume it.');
+      await expect(page.getByRole('button', { name: 'resume' })).toHaveCount(0);
+    } finally {
+      await call(admin, 'admin_pause_project', { repo: approved, paused: false });
+      await admin.close();
+    }
   });
 });
 
@@ -149,7 +191,10 @@ test('each other state says what the maintainer can do', async ({ page }) => {
   await expect(page.getByText('An admin listed this repo from its AI policy. Take it over to change its settings.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Take it over' })).toHaveAttribute('href', `/maintainers/add?repo=${listing}`);
   await expect(page.locator('dl')).toContainText('Run the tests.');
-  await expect(page.locator('main').getByRole('textbox')).toHaveCount(0);
+  // Pause's reason is the one thing to type.
+  await expect(page.locator('main').getByRole('textbox')).toHaveCount(1);
+  await expect(page.getByLabel('reason (optional)')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
 
   const absent = `${prefix}no-pulls`;
   await page.goto(settingsOf(absent));
@@ -175,12 +220,26 @@ for (const width of [360, 1280]) {
   test(`the page fits and has no accessibility violations at ${String(width)}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await open(page, approved);
-    for (const repo of [approved, listing, rejected]) {
-      await page.goto(settingsOf(repo));
+    const check = async () => {
       await expect(page.getByText(/holding a slot/)).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       const { violations } = await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
       expect(violations.map((violation) => violation.id)).toEqual([]);
+    };
+    for (const repo of [approved, listing, rejected]) {
+      await page.goto(settingsOf(repo));
+      await check();
     }
+
+    // Paused, with a reason as long as one can be, and the notice.
+    await page.goto(settingsOf(approved));
+    await page.getByLabel('reason (optional)').fill('w'.repeat(500));
+    await page.getByRole('button', { name: 'pause' }).click();
+    await expect(page.getByRole('button', { name: 'resume' })).toBeVisible();
+    await check();
+    await page.getByRole('link', { name: 'dismiss' }).click();
+    await expect(page.getByRole('status')).toHaveCount(0);
+    await page.getByRole('button', { name: 'resume' }).click();
+    await expect(page.getByRole('button', { name: 'pause' })).toBeVisible();
   });
 }
