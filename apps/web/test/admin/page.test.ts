@@ -557,7 +557,7 @@ describe("maintainers' requests to be removed on /admin", () => {
     expect(await getProject(env.DB, HARBOR)).toMatchObject({ status: 'rejected', statusReason: "Removed at its maintainers' request." });
     expect(await getDoNotListEntry(env.DB, HARBOR)).toMatchObject({
       addedBy: 1010,
-      reason: `Asked by @octo-maintainer with request_removal on ${new Date(askedAt).toISOString()}.`,
+      reason: `Asked by @octo-maintainer on ${new Date(askedAt).toISOString()}.`,
     });
   });
 

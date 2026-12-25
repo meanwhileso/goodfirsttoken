@@ -1034,14 +1034,14 @@ export async function adminSeedRepo(
 
 /**
  * The do-not-list note for a removal: the admin's own, or else who asked
- * with request_removal and when, from the request that waits.
+ * and when, from the request that waits.
  */
 async function removalNote(note: string | undefined, request: RemovalRequest | null): Promise<string | null> {
   if (note !== undefined) return note;
   if (request === null) return null;
   const asker = await getPerson(env.DB, request.requestedBy);
   const who = asker === null ? 'a maintainer' : `@${asker.login}`;
-  return `Asked by ${who} with request_removal on ${iso(request.requestedAt)}.`;
+  return `Asked by ${who} on ${iso(request.requestedAt)}.`;
 }
 
 /**

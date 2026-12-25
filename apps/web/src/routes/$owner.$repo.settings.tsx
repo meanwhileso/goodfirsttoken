@@ -1,4 +1,4 @@
-import { MAX_PAUSE_REASON, productName } from '@goodfirsttoken/core';
+import { MAX_PAUSE_REASON, MAX_REMOVAL_REASON, productName } from '@goodfirsttoken/core';
 import { plural } from '@goodfirsttoken/core/text';
 import { createFileRoute, Link, notFound } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
@@ -9,17 +9,20 @@ import { Footer } from '../components/Footer';
 import { Marker } from '../components/Marker';
 import { getSettings } from '../maintainers/data';
 import { answerSettings, type Saved, type SettingsPage, type StatusPanel } from '../maintainers/project-settings';
+import type { RemovalPanel } from '../maintainers/removal-form';
 import { SettingsForm } from '../maintainers/SettingsForm';
 import { SettingsList } from '../maintainers/SettingsList';
 import { REGISTER_AGAIN } from '../me/project-words';
 import { routeHead } from '../readable/head';
+import { askedOn } from '../requests/words';
 import accountCss from '../styles/account-page.css?url';
 import maintainersCss from '../styles/maintainers-page.css?url';
 
 // A project's settings, for its maintainers: its status, as project_status
-// says it, with Pause, Resume, and read issues now, and the form
-// /maintainers/add shows, which saves through update_project. The rules are
-// in src/maintainers/project-settings.ts and src/maintainers/status-form.ts.
+// says it, with Pause, Resume, and read issues now, the form
+// /maintainers/add shows, which saves through update_project, and asking to
+// be removed. The rules are in src/maintainers/project-settings.ts,
+// status-form.ts, and removal-form.ts there.
 export const Route = createFileRoute('/$owner/$repo/settings')({
   validateSearch: (search: Record<string, unknown>): { notice?: string; sig?: string } => noticeParams(search),
   loaderDeps: ({ search }) => search,
@@ -102,7 +105,7 @@ function ProjectSettingsRoute() {
 }
 
 function Project({ page, add }: { page: Extract<SettingsPage, { state: 'project' }>; add: string }) {
-  const { status, listing, form } = page;
+  const { status, listing, form, removal } = page;
   return (
     <>
       {page.saved && <SavedNotice saved={page.saved} hasPage={page.projectUrl !== null} read={status !== null} />}
@@ -128,6 +131,7 @@ function Project({ page, add }: { page: Extract<SettingsPage, { state: 'project'
           </div>
         </SettingsForm>
       )}
+      {removal && <Removal repo={page.repo} removal={removal} status={status} />}
     </>
   );
 }
@@ -153,8 +157,10 @@ function day(time: string): string {
   return new Date(time).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 }
 
-/** One of the panel's forms, which src/maintainers/status-form.ts answers. */
-function StatusForm({ repo, action, children }: { repo: string; action: 'pause' | 'resume' | 'refresh'; children: ReactNode }) {
+type FormAction = 'pause' | 'resume' | 'refresh' | 'ask_removal' | 'withdraw_removal';
+
+/** A form that names an action, which src/maintainers/status-form.ts answers. */
+function ActionForm({ repo, action, children }: { repo: string; action: FormAction; children: ReactNode }) {
   return (
     <form method="post" action={`/${repo}/settings`}>
       <input type="hidden" name="action" value={action} />
@@ -201,24 +207,85 @@ function Status({ repo, status }: { repo: string; status: StatusPanel }) {
             : `The sync read every tagged issue ${status.issuesRead} ago.`}
         </p>
         {status.canRead && (
-          <StatusForm repo={repo} action="refresh">
+          <ActionForm repo={repo} action="refresh">
             <Button type="submit" size="sm">read issues now</Button>
-          </StatusForm>
+          </ActionForm>
         )}
       </div>
       {status.status === 'approved' && (
-        <StatusForm repo={repo} action="pause">
+        <ActionForm repo={repo} action="pause">
           <Button type="submit" size="sm">pause</Button>
           <label htmlFor="pause-reason">reason (optional)</label>
           <input className="account-input" id="pause-reason" name="reason" maxLength={MAX_PAUSE_REASON} />
-        </StatusForm>
+        </ActionForm>
       )}
       {pause?.resumableBy === 'maintainers' && (
-        <StatusForm repo={repo} action="resume">
+        <ActionForm repo={repo} action="resume">
           <Button type="submit" size="sm">resume</Button>
-        </StatusForm>
+        </ActionForm>
       )}
       {pause?.resumableBy === 'admins' && <p>Only an admin can resume it.</p>}
     </section>
   );
+}
+
+/** Asking Good First Token's admins to remove the repo, or the request that waits. */
+function Removal({ repo, removal, status }: { repo: string; removal: RemovalPanel; status: StatusPanel | null }) {
+  const { waiting, lastWithdrawn, draft } = removal;
+  return (
+    <section className="settings-removal">
+      <Marker as="h2">remove from {productName}</Marker>
+      {lastWithdrawn && (
+        <p>
+          @{lastWithdrawn.by} withdrew your request on <Day time={lastWithdrawn.at} />.
+        </p>
+      )}
+      {waiting && (
+        <>
+          <p>
+            @{waiting.by} asked to remove it on <Day time={waiting.at} />. It waits for an admin.
+          </p>
+          {status?.status === 'approved' && (
+            <div className="settings-status__row">
+              {status.claimable && <p>Agents can still claim its issues until then.</p>}
+              <ActionForm repo={repo} action="pause">
+                <Button type="submit" size="sm">pause it now</Button>
+              </ActionForm>
+            </div>
+          )}
+          <ActionForm repo={repo} action="withdraw_removal">
+            <Button type="submit" size="sm">withdraw</Button>
+          </ActionForm>
+        </>
+      )}
+      {!waiting && !removal.canAsk && (
+        <p>This repo is on the do-not-list. It stays off {productName} until a maintainer registers it again.</p>
+      )}
+      {removal.canAsk && (
+        <>
+          <p>
+            Ask {productName}&apos;s admins to remove this repo. They remove it, and it stays off until a maintainer
+            registers it again.
+          </p>
+          <ActionForm repo={repo} action="ask_removal">
+            <label htmlFor="removal-reason">reason</label>
+            <input
+              className="account-input" id="removal-reason" name="reason" required defaultValue={draft?.reason}
+              aria-describedby={draft ? 'removal-reason-error removal-reason-note' : 'removal-reason-note'}
+              aria-invalid={draft ? true : undefined}
+            />
+            {draft && <p className="settings-error small" role="alert" id="removal-reason-error">{draft.problem}</p>}
+            <p className="small muted" id="removal-reason-note">
+              Up to {MAX_REMOVAL_REASON} characters. Only {productName}&apos;s admins read it.
+            </p>
+            <Button type="submit" size="sm">Ask to be removed</Button>
+          </ActionForm>
+        </>
+      )}
+    </section>
+  );
+}
+
+function Day({ time }: { time: string }) {
+  return <time dateTime={time}>{askedOn(Date.parse(time))}</time>;
 }

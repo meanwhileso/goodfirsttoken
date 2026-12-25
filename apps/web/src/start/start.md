@@ -80,6 +80,6 @@ To register a repo on the site, point the person to the form at
 follow the maintain skill:
 `/goodfirsttoken:maintain` in the Claude Code plugin, and
 `goodfirsttoken-maintain` everywhere else. To see a project's status,
-change its settings, or pause it on the site, point the person to
-`/<owner>/<repo>/settings`. The person must be an admin or maintainer of
-the repo on GitHub.
+change its settings, pause it, or ask to have it removed on the site, point
+the person to `/<owner>/<repo>/settings`. The person must be an admin or
+maintainer of the repo on GitHub.

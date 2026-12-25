@@ -198,6 +198,10 @@ approve a registration of it.
    a project, `project_status` says it is `rejected`, with the reason
    `Removed at its maintainers' request.`
 
+The maintainer can also ask, and withdraw a request, on the project's
+settings page, `/<owner>/<repo>/settings`. A repo that isn't a project has
+no such page, so ask with `request_removal`.
+
 To take a request back, when the maintainer changed their mind, call
 `request_removal` with `repo` and `withdraw` `true`. Any admin or
 maintainer of the repo can, the one who asked or another. The request

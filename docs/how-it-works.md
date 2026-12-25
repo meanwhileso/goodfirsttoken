@@ -1572,9 +1572,10 @@ the settings pass their checks and before anything saves.
 
 Any admin or maintainer of the repo on GitHub manages its project from their
 agent, asked of GitHub with their own token on every call. They can also
-change its settings, pause and resume it, and have its tagged issues read
-now on [its settings page](#the-settings-page). A repo that isn't a project
-is `not_found`.
+change its settings, pause and resume it, have its tagged issues read now,
+and [ask to be removed](#asking-to-be-removed) on
+[its settings page](#the-settings-page). A repo that isn't a project is
+`not_found`.
 
 - **`update_project`** sends only the settings it changes, under
   [Project settings](#project-settings). The change applies at once, and the
@@ -1680,10 +1681,11 @@ is `not_found`.
 ### The settings page
 
 `/<owner>/<repo>/settings` shows a project's status, changes its settings,
-and pauses and resumes it on the site. It calls the functions behind
-`project_status`, `update_project`, and `pause_project` as the signed-in
-person, with the GitHub token from their sign-in on the site. Each load and
-each post asks GitHub for their role, so every rule above holds there too.
+pauses and resumes it, and asks for it to be removed on the site. It calls
+the functions behind `project_status`, `update_project`, `pause_project`,
+and `request_removal` as the signed-in person, with the GitHub token from
+their sign-in on the site. Each load and each post asks GitHub for their
+role, so every rule above holds there too.
 
 - Signed out, the page reads nothing. Sign in with GitHub to come back to
   it.
@@ -1711,11 +1713,14 @@ each post asks GitHub for their role, so every rule above holds there too.
   button shows only for an approved project
   whose repo and issue repo are off the do-not-list, since a refresh reads
   nothing for any other.
-- Pause, Resume, and "read issues now" send the person back to the page
-  with a notice, signed for them and the project, as on `/me`. The notice
-  shows even when GitHub doesn't answer for the rest of the page. Someone
-  whose sign-in ended meanwhile changes nothing, and the page asks them to
-  sign in.
+- The last section asks for the project to be removed, in every status, a
+  listing made from its policy included, under
+  [Asking to be removed](#asking-to-be-removed).
+- Pause, Resume, "read issues now", "Ask to be removed", and Withdraw send
+  the person back to the page with a notice, signed for them and the
+  project, as on `/me`. The notice shows even when GitHub doesn't answer
+  for the rest of the page. Someone whose sign-in ended meanwhile changes
+  nothing, and the page asks them to sign in.
 - The form is the one `/maintainers/add` shows, filled with the project's
   settings. It carries the settings the page loaded, and a save sends only
   the ones the person changed. So two maintainers who change different
@@ -1741,7 +1746,8 @@ each post asks GitHub for their role, so every rule above holds there too.
 ## Asking to be removed
 
 An admin or maintainer of a repo on GitHub asks Good First Token's admins
-to remove it, from their agent, with `request_removal` and a reason. The
+to remove it, from their agent with `request_removal`, or on their
+project's [settings page](#the-settings-page), and gives a reason. The
 request waits in the [admin queue](#the-admin-queue) until an admin
 removes the repo, or a maintainer of the repo withdraws it.
 
@@ -1779,6 +1785,16 @@ removes the repo, or a maintainer of the repo withdraws it.
   the quote early, and on the [admin pages](#the-admin-pages). Both show it
   as the maintainer's words. It reaches no public page, so nothing redacts
   it.
+- The settings page calls the function behind `request_removal`, so the
+  reason folds the same way, and every rule here holds there too. While a
+  request waits, the page shows who asked and when, and Withdraw. For an
+  approved project it also has "pause it now", which pauses it with no
+  reason. It says agents can still claim the project's issues only when
+  they can: one the sync delisted, or whose repo or issue repo is on the
+  do-not-list, gives no claims. A reason that is empty or over its limit
+  asks for nothing. The page says so at its top, and shows the problem
+  under the field with the text kept. A repo that isn't a project has no
+  settings page, so its maintainers ask from their agent.
 - A repo has one request waiting at a time, whatever the case of its
   name. While one waits, another, from the same maintainer or another,
   changes nothing. Its answer names who asked and when, and says nothing
@@ -1814,17 +1830,18 @@ removes the repo, or a maintainer of the repo withdraws it.
   who left the repo. It closes as `withdrawn`, with who withdrew it and when,
   beside who asked, and leaves the queue. With none waiting, nothing
   changes, and the answer says so.
-- A request withdrawn by someone other than its asker shows, in two
+- A request withdrawn by someone other than its asker shows, in three
   places. A registration or crawler find of the repo in the queue counts
   every one withdrawn that way since an admin last removed the repo on a
   request, so asking and withdrawing a request of one's own afterwards
   hides none. It lists the first five withdrawn, first withdrawn first,
   with who asked, who withdrew each, and when, and says how many more
   there are, so trading withdrawals can't make the queue longer. And each
-  call the asker makes to `request_removal` says who withdrew their last
-  request, and when, until they make a new request. It shows nowhere else:
-  while no registration or crawler find of the repo waits, there is nothing
-  for an admin to approve, and no admin sees it.
+  call the asker makes to `request_removal`, and the project's settings
+  page when the asker opens it, says who withdrew their last request, and
+  when, until they make a new request. It shows nowhere else: while no
+  registration or crawler find of the repo waits, there is nothing for an
+  admin to approve, and no admin sees it.
 - A closed request is kept, as the record of who asked, and only a waiting
   one closes, so a closed one keeps who closed it. Nothing else closes one.
   An admin can't decline one: the plan puts a repo on the do-not-list when
@@ -2122,9 +2139,9 @@ how they asked, and only admins see it.
 
 - The repo goes on the [do-not-list](#crawl-candidates) first.
 - The do-not-list keeps a repo's first entry, so its note is the first
-  removal's: the admin's note, or with none, who asked with
-  `request_removal` and when, from the request that waited then. Each
-  request's own record keeps who asked, whatever the note says.
+  removal's: the admin's note, or with none, who asked and when, from the
+  request that waited then. Each request's own record keeps who asked,
+  whatever the note says.
 - Its project, when it has one, is `rejected`, with the reason
   `Removed at its maintainers' request.`, which its maintainers read with
   `project_status`. The rejection puts the repo back on the list in the
@@ -6595,7 +6612,8 @@ to, as `/start.md` names its server.
   markdown version. It is one step of one agent's sign-in, for the person in
   a browser.
 - A project's settings page, `/<owner>/<repo>/settings`, has none either.
-  Agents use `project_status`, `update_project`, and `pause_project`.
+  Agents use `project_status`, `update_project`, `pause_project`, and
+  `request_removal`.
 
 **The JSON data**
 

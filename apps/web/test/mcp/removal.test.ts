@@ -899,7 +899,7 @@ describe("the admin's removal", () => {
     await call(admin, 'admin_remove_project', { repo: CLI, note: 'They wrote to us too.' });
 
     expect(await getDoNotListEntry(env.DB, HARBOR)).toMatchObject({
-      reason: `Asked by @octo-maintainer with request_removal on ${String(asked.structuredContent?.requestedAt)}.`,
+      reason: `Asked by @octo-maintainer on ${String(asked.structuredContent?.requestedAt)}.`,
     });
     expect(await getDoNotListEntry(env.DB, CLI)).toMatchObject({ reason: 'They wrote to us too.' });
   });

@@ -169,6 +169,43 @@ test.describe('without JavaScript', () => {
       await admin.close();
     }
   });
+
+  test('a maintainer asks to be removed, the admin queue has the request, and withdrawing it takes it back out', async ({ page }) => {
+    const admin = await connectAgent(SITE, runAddress(), ADMIN);
+    const waiting = async () => {
+      const { items } = (await call(admin, 'admin_queue', { kind: 'removal' })) as {
+        items: { repo: string; requestedBy: string; removal: { reason: string } }[];
+      };
+      return items.filter((item) => item.repo === approved).map((item) => [item.requestedBy, item.removal.reason]);
+    };
+    try {
+      await open(page, approved);
+      const section = page.locator('.settings-removal');
+      await section.getByLabel('reason').fill('x'.repeat(501));
+      await section.getByRole('button', { name: 'Ask to be removed' }).click();
+      await expect(section.getByRole('alert')).toHaveText('The reason must be at most 500 characters.');
+      await expect(section.getByLabel('reason')).toHaveValue('x'.repeat(501));
+      expect(await waiting()).toEqual([]);
+
+      await section.getByLabel('reason').fill('We review  every pull request by hand now.');
+      await section.getByRole('button', { name: 'Ask to be removed' }).click();
+      await expect(page.getByRole('status')).toContainText(`Asked Good First Token's admins to remove ${approved}.`);
+      await expect(section).toContainText(new RegExp(`@${MAINTAINER} asked to remove it on .+\\. It waits for an admin\\.`));
+      expect(await waiting()).toEqual([[MAINTAINER, 'We review every pull request by hand now.']]);
+
+      await section.getByRole('button', { name: 'pause it now' }).click();
+      await expect(page.getByRole('status')).toContainText(`Paused ${approved}.`);
+      await expect(section.getByRole('button', { name: 'pause it now' })).toHaveCount(0);
+      await page.getByRole('button', { name: 'resume' }).click();
+
+      await section.getByRole('button', { name: 'withdraw' }).click();
+      await expect(page.getByRole('status')).toContainText(`Withdrew the request @${MAINTAINER} made on`);
+      await expect(section.getByRole('button', { name: 'Ask to be removed' })).toBeVisible();
+      expect(await waiting()).toEqual([]);
+    } finally {
+      await admin.close();
+    }
+  });
 });
 
 test("GitHub's own words show when it refuses to create the label", async ({ page }) => {
@@ -191,8 +228,9 @@ test('each other state says what the maintainer can do', async ({ page }) => {
   await expect(page.getByText('An admin listed this repo from its AI policy. Take it over to change its settings.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Take it over' })).toHaveAttribute('href', `/maintainers/add?repo=${listing}`);
   await expect(page.locator('dl')).toContainText('Run the tests.');
-  // Pause's reason is the one thing to type.
-  await expect(page.locator('main').getByRole('textbox')).toHaveCount(1);
+  // Pause's reason and a removal's are the only things to type.
+  await expect(page.locator('main').getByRole('textbox')).toHaveCount(2);
+  await expect(page.getByRole('button', { name: 'Ask to be removed' })).toBeVisible();
   await expect(page.getByLabel('reason (optional)')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
 
@@ -241,5 +279,13 @@ for (const width of [360, 1280]) {
     await expect(page.getByRole('status')).toHaveCount(0);
     await page.getByRole('button', { name: 'resume' }).click();
     await expect(page.getByRole('button', { name: 'pause' })).toBeVisible();
+
+    // A request that waits.
+    await page.getByLabel('reason', { exact: true }).fill('By hand now.');
+    await page.getByRole('button', { name: 'Ask to be removed' }).click();
+    await expect(page.getByRole('button', { name: 'pause it now' })).toBeVisible();
+    await check();
+    await page.getByRole('button', { name: 'withdraw' }).click();
+    await expect(page.getByRole('button', { name: 'Ask to be removed' })).toBeVisible();
   });
 }

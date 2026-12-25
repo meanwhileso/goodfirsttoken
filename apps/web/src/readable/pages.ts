@@ -554,10 +554,10 @@ export function maintainersMarkdown(origin: string): string {
     "Register the repo on the site or through your agent to take over the listing. Your settings replace all the previous settings. Approved listings stay approved. Paused listings stay paused. Rejected listings need another admin review.",
     `Register first. Then use ${code('update_project')} to change settings.`,
     '## Remove your repo',
-    `Ask your agent to call ${code('request_removal')} with a reason. Repo admins and maintainers can request removal even if the repo is not listed. Only Good First Token admins read the reason.`,
+    `Ask on your project's settings page, ${code('/owner/repo/settings')}, or have your agent call ${code('request_removal')} with a reason. Repo admins and maintainers can request removal from their agent even if the repo is not listed. Only Good First Token admins read the reason.`,
     'An admin reviews the request. To stop new claims while you wait, pause the project too. A pending request blocks new listings and registration approvals.',
     'Removed repos go on the do-not-list. The crawler and admins cannot list them from a policy. To return, a repo admin or maintainer must register again and get admin approval.',
-    `To withdraw a pending request, use ${code('request_removal')} with ${code('withdraw: true')}.`,
+    `To withdraw a pending request, use the settings page, or ${code('request_removal')} with ${code('withdraw: true')}.`,
     more(origin),
   ]);
 }
