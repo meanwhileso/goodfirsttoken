@@ -10,9 +10,8 @@ The build for the first launch is complete. The last build issue, the security r
 [#34](https://github.com/meanwhileso/goodfirsttoken/issues/34), closed in
 [#105](https://github.com/meanwhileso/goodfirsttoken/pull/105).
 
-The open roadmap issues #86, #87, #88, #89, #94, #95, and #98 are follow-ups.
-They stay open for work after launch. The milestone tables group them by the part of the system
-they change.
+Two first-launch follow-ups remain open, #87 and #89. The milestone tables group them by the
+part of the system they change.
 
 Before launch, finish the [maintainer steps](#maintainer-steps), including staging setup and runs
 against real GitHub from the supported harnesses. Deployment and those checks remain.
@@ -76,7 +75,7 @@ Claims, live updates, feeds, submitting work, and following PRs.
 | [#16](https://github.com/meanwhileso/goodfirsttoken/issues/16) | Submit work: branch or fork, a signed commit, and the PR | #15 | [#74](https://github.com/meanwhileso/goodfirsttoken/pull/74) |
 | [#17](https://github.com/meanwhileso/goodfirsttoken/issues/17) | Follow PRs to the end and bring review comments back | #16 | [#78](https://github.com/meanwhileso/goodfirsttoken/pull/78) |
 | [#87](https://github.com/meanwhileso/goodfirsttoken/issues/87) | Bring back a maintainer's comments in a PR's conversation as follow-ups | #17 | |
-| [#88](https://github.com/meanwhileso/goodfirsttoken/issues/88) | Let a donor settle a follow-up without a fix | #17 | |
+| [#88](https://github.com/meanwhileso/goodfirsttoken/issues/88) | Let a donor settle a follow-up without a fix | #17 | [#259](https://github.com/meanwhileso/goodfirsttoken/pull/259) |
 
 ## M5 Skills and harnesses
 
@@ -91,7 +90,7 @@ The skills and plugins, install for every harness, and MCP Apps views.
 | [#22](https://github.com/meanwhileso/goodfirsttoken/issues/22) | Add MCP Apps views for issue cards, the live feed, and the review queue | #7, #14, #16 | [#79](https://github.com/meanwhileso/goodfirsttoken/pull/79) |
 | [#70](https://github.com/meanwhileso/goodfirsttoken/issues/70) | Let maintainers ask to be removed from their agent | #20 | [#75](https://github.com/meanwhileso/goodfirsttoken/pull/75) |
 | [#80](https://github.com/meanwhileso/goodfirsttoken/issues/80) | Tell a maintainer when the sync delisted their project | #70 | [#82](https://github.com/meanwhileso/goodfirsttoken/pull/82) |
-| [#86](https://github.com/meanwhileso/goodfirsttoken/issues/86) | Show the whole follow-up in the review queue view | #17 | |
+| [#86](https://github.com/meanwhileso/goodfirsttoken/issues/86) | Show the whole follow-up in the review queue view | #17 | [#142](https://github.com/meanwhileso/goodfirsttoken/pull/142) |
 
 ## M6 Public site
 
@@ -107,8 +106,8 @@ Every public page, the markdown and JSON versions, and share cards.
 | [#28](https://github.com/meanwhileso/goodfirsttoken/issues/28) | Serve markdown versions, llms.txt, and the JSON data | #23, #24, #25, #26, #27 | [#104](https://github.com/meanwhileso/goodfirsttoken/pull/104) |
 | [#29](https://github.com/meanwhileso/goodfirsttoken/issues/29) | Generate share cards | #26 | [#103](https://github.com/meanwhileso/goodfirsttoken/pull/103) |
 | [#65](https://github.com/meanwhileso/goodfirsttoken/issues/65) | Delist a paused project whose repo went private | #24 | [#73](https://github.com/meanwhileso/goodfirsttoken/pull/73) |
-| [#94](https://github.com/meanwhileso/goodfirsttoken/issues/94) | Word /me's refusals for the person reading them | #27 | |
-| [#95](https://github.com/meanwhileso/goodfirsttoken/issues/95) | Show follow-ups and claims in progress on /me | #27 | |
+| [#94](https://github.com/meanwhileso/goodfirsttoken/issues/94) | Word /me's refusals for the person reading them | #27 | [#143](https://github.com/meanwhileso/goodfirsttoken/pull/143) |
+| [#95](https://github.com/meanwhileso/goodfirsttoken/issues/95) | Show follow-ups and claims in progress on /me | #27 | [#244](https://github.com/meanwhileso/goodfirsttoken/pull/244) |
 
 ## M7 Policy crawler
 
@@ -118,7 +117,7 @@ Finding projects whose own docs welcome AI, and keeping listings current.
 |---|---|---|---|
 | [#30](https://github.com/meanwhileso/goodfirsttoken/issues/30) | Crawl for written AI policies and queue candidates for admins | #11 | [#69](https://github.com/meanwhileso/goodfirsttoken/pull/69) |
 | [#31](https://github.com/meanwhileso/goodfirsttoken/issues/31) | Re-crawl listed projects and pause on negative signals | #30 | [#81](https://github.com/meanwhileso/goodfirsttoken/pull/81) |
-| [#98](https://github.com/meanwhileso/goodfirsttoken/issues/98) | Show pauses and policy changes on /admin | #31 | |
+| [#98](https://github.com/meanwhileso/goodfirsttoken/issues/98) | Show pauses and policy changes on /admin | #31 | [#221](https://github.com/meanwhileso/goodfirsttoken/pull/221) |
 
 ### Popular projects and maintainers on X
 
@@ -179,17 +178,17 @@ each month.
 
 | Issue | Item | Blocked by | Done in |
 |---|---|---|---|
-| [#152](https://github.com/meanwhileso/goodfirsttoken/issues/152) | Come back to the page after signing in | Nothing | |
+| [#152](https://github.com/meanwhileso/goodfirsttoken/issues/152) | Come back to the page after signing in | Nothing | [#218](https://github.com/meanwhileso/goodfirsttoken/pull/218) |
 | [#153](https://github.com/meanwhileso/goodfirsttoken/issues/153) | Record repo requests, and add request_repo | Nothing | [#192](https://github.com/meanwhileso/goodfirsttoken/pull/192) |
 | [#154](https://github.com/meanwhileso/goodfirsttoken/issues/154) | Read requested repos in the crawler | #153 | [#193](https://github.com/meanwhileso/goodfirsttoken/pull/193) |
-| [#155](https://github.com/meanwhileso/goodfirsttoken/issues/155) | Show requesters to admins, and the count to maintainers | #153, #159 | |
-| [#156](https://github.com/meanwhileso/goodfirsttoken/issues/156) | Request a repo from the homepage and /request | #152, #153 | |
-| [#157](https://github.com/meanwhileso/goodfirsttoken/issues/157) | Show a person's requests on /me | #153 | |
-| [#158](https://github.com/meanwhileso/goodfirsttoken/issues/158) | Offer to request a repo in the give skill | #153 | |
-| [#159](https://github.com/meanwhileso/goodfirsttoken/issues/159) | Register a repo from /maintainers | #152 | |
-| [#160](https://github.com/meanwhileso/goodfirsttoken/issues/160) | Show a person's projects on /me | Nothing | |
-| [#162](https://github.com/meanwhileso/goodfirsttoken/issues/162) | Change a project's settings on the site | #152, #159 | |
-| [#163](https://github.com/meanwhileso/goodfirsttoken/issues/163) | Pause, resume, and read tagged issues now on the site | #162 | |
+| [#155](https://github.com/meanwhileso/goodfirsttoken/issues/155) | Show requesters to admins, and the count to maintainers | #153, #159 | [#262](https://github.com/meanwhileso/goodfirsttoken/pull/262) |
+| [#156](https://github.com/meanwhileso/goodfirsttoken/issues/156) | Request a repo from the homepage and /request | #152, #153 | [#223](https://github.com/meanwhileso/goodfirsttoken/pull/223) |
+| [#157](https://github.com/meanwhileso/goodfirsttoken/issues/157) | Show a person's requests on /me | #153 | [#222](https://github.com/meanwhileso/goodfirsttoken/pull/222) |
+| [#158](https://github.com/meanwhileso/goodfirsttoken/issues/158) | Offer to request a repo in the give skill | #153 | [#202](https://github.com/meanwhileso/goodfirsttoken/pull/202) |
+| [#159](https://github.com/meanwhileso/goodfirsttoken/issues/159) | Register a repo from /maintainers | #152 | [#258](https://github.com/meanwhileso/goodfirsttoken/pull/258) |
+| [#160](https://github.com/meanwhileso/goodfirsttoken/issues/160) | Show a person's projects on /me | Nothing | [#234](https://github.com/meanwhileso/goodfirsttoken/pull/234) |
+| [#162](https://github.com/meanwhileso/goodfirsttoken/issues/162) | Change a project's settings on the site | #152, #159 | [#261](https://github.com/meanwhileso/goodfirsttoken/pull/261) |
+| [#163](https://github.com/meanwhileso/goodfirsttoken/issues/163) | Pause, resume, and read tagged issues now on the site | #162 | [#265](https://github.com/meanwhileso/goodfirsttoken/pull/265) |
 | [#164](https://github.com/meanwhileso/goodfirsttoken/issues/164) | Ask to be removed on the site | #162 | |
 | [#165](https://github.com/meanwhileso/goodfirsttoken/issues/165) | List a requested repo with 100 stars without waiting for an admin | #154, #176 | [#194](https://github.com/meanwhileso/goodfirsttoken/pull/194) |
 
