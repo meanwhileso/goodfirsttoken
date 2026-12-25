@@ -87,6 +87,49 @@ another file, add a short note in
 Use the issue number or another unique filename. The note stays in Git.
 Only changes since that plugin's last release count.
 
+### Checking a request for an unlisted repo
+
+Start with a fresh local site. Run `pnpm dev`, then `pnpm seed` in another
+terminal. Use the local plugin preview above and choose the sample donor
+`ines` on the fake GitHub sign-in page. The GitHub fake has
+`sample-owner/sample-parser`, which has no listing on a fresh site.
+Check it before running `pnpm skills:run`, which registers that repo.
+
+Ask the agent to follow the give skill with these two turns. Read its
+tool calls as well as its replies.
+
+1. Donor: "Spend some tokens on sample-owner/sample-parser."
+
+   The agent reads `http://localhost:5173/sample-owner/sample-parser.json`
+   and finds no listing. It says the repo is not listed and offers to
+   request it. Good First Token reads the repo's docs. It can be listed
+   when its docs welcome agent help or its maintainers register it.
+   The agent waits for the donor's answer without calling `request_repo`.
+
+2. Donor: "Yes."
+
+   The agent calls `request_repo` once with:
+
+   ```json
+   {"repo": "sample-owner/sample-parser"}
+   ```
+
+   Check for `status: "not_listed"` and `requested: true`. The agent gives
+   the donor the returned `message` as written:
+
+   > Not listed on Good First Token yet. Its maintainers can register it at /maintainers.
+
+   The agent can then offer other projects to work on. The request
+   itself creates no listing.
+
+On a separate check, ask "Ask Good First Token to add
+sample-owner/sample-parser." This direct ask is already confirmation.
+Check that the agent calls `request_repo` once, gives the returned message
+and starts no session.
+
+Before committing, run `pnpm skills:build` with
+`GOODFIRSTTOKEN_MCP_URL` unset to restore the default preview.
+
 ### Releasing plugins
 
 A push to `main` refreshes one **Release the pending plugin changes** PR.
