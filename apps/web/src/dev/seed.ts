@@ -112,9 +112,10 @@ export async function seedSampleWork(): Promise<{
 
   let projects = 0;
   for (const project of SAMPLE_PROJECTS) {
-    // Read each queue item's ID only once. The fake limits anonymous reads.
-    const pending = project.status === 'pending' && !(await getProject(env.DB, project.repo));
-    const found = pending ? await readRepo('', project.repo) : null;
+    // Read each project's ID only once. The fake limits anonymous reads.
+    // A sample project seeded now stores its repo ID, as a registered one
+    // does, so /me shows a request for a listed sample repo as listed.
+    const found = (await getProject(env.DB, project.repo)) ? null : await readRepo('', project.repo);
     const made = await createProject(
       env.DB,
       {
