@@ -11,6 +11,7 @@ import {
   getBlock,
   getClaim,
   getLiveRequest,
+  getLiveRequestByName,
   getProject,
   getWaitingCandidate,
   listIssueClaims,
@@ -222,8 +223,12 @@ export async function seedSampleWork(): Promise<{
   // A request keeps its repo by GitHub's ID, so the seed reads it from the
   // GitHub fake, as anyone may read a public repo. A request for a listed
   // project goes in directly, as one made before the project was listed.
+  // Seeding again skips the read for a request already live, by the name it
+  // was stored under: the fake limits anonymous reads, and repeated seeds
+  // would spend that budget on IDs already in the database.
   let requests = 0;
   for (const sample of SAMPLE_REQUESTS) {
+    if ((await getLiveRequestByName(env.DB, sample.person.githubId, sample.repo)) !== null) continue;
     const found = await readRepo('', sample.repo);
     const id = githubRepoId.safeParse(found?.id);
     if (found === null || !id.success) throw new Error(`The GitHub fake has no repo ${sample.repo} to request.`);
