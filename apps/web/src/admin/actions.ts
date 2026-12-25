@@ -48,7 +48,7 @@ import {
   getPerson,
   getModelReadingOf,
   getPolicyChange,
-  getPolicyRead,
+  getPolicyRead,   fillRepoIdStatement,
   getProject,
   getRemoval,
   getSelfPausedProject,
@@ -76,7 +76,7 @@ import {
 import { GitHubError } from '../github';
 import { readDelisting } from '../project/shown';
 import { readRepo, readStanding, repoFacts, whyNotEligible, whyNotIssueRepo, type ListedRepo, type Standing } from '../projects/repo';
-import { identityOf, isStoredRepo } from '../projects/repo-id';
+import { compareRepo, identityOf, isStoredRepo } from '../projects/repo-id';
 import { adminResume, pauseTakenOver, resumableBy } from '../projects/status';
 import { startReadOnApproval } from '../sync/read-now';
 
