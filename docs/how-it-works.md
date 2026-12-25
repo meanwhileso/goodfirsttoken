@@ -3649,9 +3649,7 @@ tool say the same, and nothing asks GitHub.
   Requesting a repo. A `listed` or `paused` repo links to its project page.
   Under 720 pixels a row's parts wrap onto a second line.
 - A repo that gained a project since the person asked shows its new
-  status, and the request stays live. A project stored before IDs were,
-  with no ID yet, doesn't match here, since matching it takes GitHub's word
-  on when the repo was made.
+  status, and the request stays live.
 - Every live request has Withdraw. It takes the request back by its ID,
   as `request_repo` does with `withdraw: true`, and keeps the row, so it
   still counts toward the day's requests. A request that isn't the
