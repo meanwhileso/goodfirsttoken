@@ -1152,23 +1152,37 @@ export async function storedRepoIds(db: D1Database, repos: Iterable<string>): Pr
  * has none and the project still keeps the repo under that name. A code
  * repo that also holds the project's issues gets the ID for both.
  */
-export async function fillRepoId(db: D1Database, stored: StoredRepoId, id: number): Promise<void> {
+export function fillRepoIdStatement(
+  db: D1Database,
+  stored: StoredRepoId,
+  id: number,
+  approvedBy?: { by: number; at: number },
+): D1PreparedStatement {
   const value = mustParse(githubRepoId, id, 'id');
   if (stored.role === 'code') {
-    await db
-      .prepare(
-        `UPDATE projects SET repo_id = ?2,
-           issue_repo_id = CASE WHEN issue_repo = repo THEN COALESCE(issue_repo_id, ?2) ELSE issue_repo_id END
-         WHERE repo = ?1 AND repo_id IS NULL`,
-      )
-      .bind(stored.project, value)
-      .run();
-    return;
+    // With approvedBy, the fill lands only when that approval did, in the
+    // same transaction, as leaveDoNotListWhenApproved checks itself.
+    const guard =
+      approvedBy === undefined
+        ? ''
+        : ` AND EXISTS (SELECT 1 FROM projects WHERE repo = ?1 AND status = 'approved'
+             AND status_changed_by = ?3 AND status_changed_at = ?4)`;
+    const statement = db.prepare(
+      `UPDATE projects SET repo_id = ?2,
+         issue_repo_id = CASE WHEN issue_repo = repo THEN COALESCE(issue_repo_id, ?2) ELSE issue_repo_id END
+       WHERE repo = ?1 AND repo_id IS NULL${guard}`,
+    );
+    return approvedBy === undefined
+      ? statement.bind(stored.project, value)
+      : statement.bind(stored.project, value, mustParse(githubId, approvedBy.by, 'by'), checkTime(approvedBy.at));
   }
-  await db
+  return db
     .prepare('UPDATE projects SET issue_repo_id = ?3 WHERE repo = ?1 AND issue_repo = ?2 AND issue_repo_id IS NULL')
-    .bind(stored.project, stored.repo, value)
-    .run();
+    .bind(stored.project, stored.repo, value);
+}
+
+export async function fillRepoId(db: D1Database, stored: StoredRepoId, id: number): Promise<void> {
+  await fillRepoIdStatement(db, stored, id).run();
 }
 
 /**

@@ -49,6 +49,7 @@ import {
   getModelReadingOf,
   getPolicyChange,
   getPolicyRead,
+  fillRepoIdStatement,
   getProject,
   getRemoval,
   getSelfPausedProject,
@@ -76,7 +77,7 @@ import {
 import { GitHubError } from '../github';
 import { readDelisting } from '../project/shown';
 import { readRepo, readStanding, repoFacts, whyNotEligible, whyNotIssueRepo, type ListedRepo, type Standing } from '../projects/repo';
-import { identityOf, isStoredRepo } from '../projects/repo-id';
+import { compareRepo, identityOf, isStoredRepo } from '../projects/repo-id';
 import { adminResume, pauseTakenOver, resumableBy } from '../projects/status';
 import { startReadOnApproval } from '../sync/read-now';
 
@@ -709,6 +710,36 @@ async function decideRegistration(
     // off the do-not-list, in the same transaction. A rejection leaves it on.
     const alongside =
       change.status === 'approved' ? [leaveDoNotListWhenApproved(env.DB, pending.project.repo, caller.githubId, now)] : [];
+    // A registration stored before repo IDs were has none, and /me matches
+    // requests by the stored ID alone. Read the repo with the admin's token
+    // and store its ID with the approval, when GitHub's repo is the one the
+    // project took the name from. When it isn't, GitHub shows no repo, or
+    // the read fails, nothing is stored and the sync settles it as it does
+    // now: the fill never holds the approval up. A 401 goes on up, as in
+    // factsFromGitHub, since it means GitHub stopped taking the token.
+    if (change.status === 'approved' && pending.repoId === null) {
+      const token = await caller.gitHubToken();
+      let found: ListedRepo | null = null;
+      if (token !== null) {
+        try {
+          found = await readRepo(token, pending.project.repo);
+        } catch (error) {
+          if (error instanceof GitHubError && error.status === 401) throw error;
+          console.warn(`GitHub didn't give ${pending.project.repo} to store its ID on approval.`, error);
+        }
+      }
+      const identity = found === null ? null : identityOf(found);
+      if (identity !== null) {
+        const stored = (await storedRepoIds(env.DB, [pending.project.repo])).filter(
+          (entry) => entry.project.toLowerCase() === pending.project.repo.toLowerCase() && entry.role === 'code',
+        );
+        for (const entry of stored) {
+          if (compareRepo(entry, identity) === 'fill') {
+            alongside.push(fillRepoIdStatement(env.DB, entry, identity.id, { by: caller.githubId, at: now }));
+          }
+        }
+      }
+    }
     const decided = await setProjectStatusFrom(
       env.DB,
       pending.project,
