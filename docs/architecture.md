@@ -3594,8 +3594,11 @@ and count the hour's reads in one place. The rules are in
   `rereadIssue` in `src/sync/issues.ts`, which the PR job calls with its own
   `ServiceGitHub`, so its calls count in the job's run: one REST read of
   the issue, then for an issue still open and tagged, one GraphQL query for
-  its closing references and one timeline page or more, the reads a pass
-  makes of an issue. `keptIssue` is the one rule for which issues a pass
+  its closing references, one REST read of the issue repo when GitHub gives
+  it another name and one of the code repo when it is a separate repo, and
+  one timeline page or more, the reads a pass makes of an issue. When either
+  repo comes back unlisted or replaced, the reread leaves the copy alone for
+  the next pass. `keptIssue` is the one rule for which issues a pass
   keeps, which the pass's lists and this read share, and `readCopy` the one
   way a pass reads an issue's linked PR and tells its room. The read holds
   the project, as a scheduled run does, and skips a project another run

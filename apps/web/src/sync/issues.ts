@@ -137,6 +137,7 @@ interface RestIssue {
   number: number;
   title: string;
   state?: string;
+  repository_url?: string;
   labels: (string | { name?: string })[];
   assignees?: unknown[] | null;
   assignee?: unknown;
@@ -649,9 +650,11 @@ export async function syncProject(deps: SyncDeps, project: ProjectRecord, run?: 
  * copy of it and asks for help: approved, and neither on the do-not-list
  * nor delisted. The copy stays, with its linked PR read again, while GitHub
  * shows the issue open, tagged, with no excluded tag and no assignee. Any
- * other answer about the issue drops the copy, as the pass's end would. The
- * PR job calls it when a claim's PR on the issue closed without merging,
- * so an issue still open and tagged takes claims again at once.
+ * other answer about the issue drops the copy, as the pass's end would;
+ * when a repo read finds the issue repo or a separate code repo unlisted or
+ * replaced, the reread leaves the copy alone for the next pass. The PR job
+ * calls it when a claim's PR on the issue closed without merging, so an
+ * issue still open and tagged takes claims again at once.
  *
  * True once every copy that asks for help was read again, or GitHub said
  * the issue is gone, which leaves the copy to the next pass. False when
@@ -706,7 +709,29 @@ async function rereadCopy(deps: SyncDeps, project: ProjectRecord, copy: TaggedIs
   // An issue GitHub no longer has is missing from its closing references.
   const closes = (await closingReferences(deps.github, issueRepo, [number])).get(number);
   if (closes === undefined) return;
+  // Include the current names GitHub gives after a rename, as syncProject
+  // does, so an open PR under the new name stays linked. If either repo is
+  // unlisted or replaced, leave the copy alone for the next pass.
   const projectRepos = new Set([lower(project.repo), lower(issueRepo)]);
+  const issueRepoNow = repoOfSource(data);
+  if (issueRepoNow !== undefined && lower(issueRepoNow) !== lower(issueRepo)) {
+    const current = await readRepo(deps.github, issueRepo);
+    if (
+      'unlisted' in current ||
+      !(await isProjectRepo(deps.db, project.repo, issueRepo, current.identity)) ||
+      lower(current.name) !== lower(issueRepoNow)
+    ) {
+      return;
+    }
+    projectRepos.add(lower(current.name));
+  }
+  if (lower(issueRepo) !== lower(project.repo)) {
+    const codeRepo = await readRepo(deps.github, project.repo);
+    if ('unlisted' in codeRepo || !(await isProjectRepo(deps.db, project.repo, project.repo, codeRepo.identity))) {
+      return;
+    }
+    projectRepos.add(lower(codeRepo.name));
+  }
   const read = await readCopy(deps, project, listed, closes, copy, (pr) => projectRepos.has(lower(pr.repo)));
   if (read !== null) await saveIssues(deps.db, [read]);
 }

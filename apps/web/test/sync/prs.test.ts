@@ -248,6 +248,155 @@ describe('a PR closed without merging', () => {
     expect(run.calls).toBe(github.calls.length);
   });
 
+  test('after the project repo is renamed, another open PR there stays linked to the issue', async () => {
+    const { issue, pr } = await claimWithPr();
+    await syncTaggedIssues(jobDeps(github));
+    const renamed = 'sample-owner/sample-app-renamed';
+    github.renameRepo(APP, renamed);
+    const other = github.openPullRequest(renamed, { title: 'Another fix', body: `Closes #${String(issue)}`, by: BY });
+    github.closePullRequest(renamed, pr.number, BY);
+    later();
+
+    await follow();
+
+    expect((await getIssue(db, APP, ref(issue)))?.linkedPr).toMatchObject({ repo: renamed, number: other });
+    expect(await claimAs(kenji, issue)).toMatchObject({ ok: false, refusal: { code: 'pr_exists' } });
+  });
+
+  test('after a separate code repo is renamed, another open PR in the code repo stays linked to the issue', async () => {
+    const codeRepo = 'sample-owner/sample-code';
+    const renamedCode = 'sample-owner/sample-code-renamed';
+    const issueRepo = 'sample-owner/sample-issues';
+    github.createRepo(codeRepo, { admins: [BY] });
+    github.createRepo(issueRepo, { admins: [BY] });
+    madeBefore(github, t0);
+    await registeredProject({ tags: ['help wanted'], issueRepo }, codeRepo);
+
+    const issue = github.openIssue(issueRepo, { title: 'Keep the hash in rewrites', labels: ['help wanted'], by: BY });
+    const issueRef = `${issueRepo}#${String(issue)}`;
+    const issueRoomRef = issueRoom(env.ISSUE_ROOM, issueRef);
+    const prNumber = github.openPullRequest(codeRepo, {
+      title: 'Keep the hash',
+      body: `Closes ${issueRepo}#${String(issue)}`,
+      by: 'priya',
+    });
+    const pr = { repo: codeRepo, number: prNumber, url: `${github.webUrl}/${codeRepo}/pull/${String(prNumber)}` };
+    const claimed = await issueRoomRef.claim({
+      issue: issueRef,
+      project: codeRepo,
+      githubId: priya.githubId,
+      login: priya.login,
+      agent: 'claude-code',
+      ownProject: false,
+      startCommit: sha,
+      slots: 3,
+    });
+    if (!claimed.ok) throw new Error(claimed.refusal.message);
+    const submitted = await issueRoomRef.submit({ claimId: claimed.claim.id, githubId: priya.githubId });
+    if (!submitted.ok) throw new Error(submitted.refusal.message);
+    const opened = await issueRoomRef.openPr({ claimId: claimed.claim.id, githubId: priya.githubId, pr });
+    if (!opened.ok) throw new Error(opened.refusal.message);
+    await addPr(db, { claimId: claimed.claim.id, pr, openedAt: Date.now() });
+    await syncTaggedIssues(jobDeps(github));
+
+    github.renameRepo(codeRepo, renamedCode);
+    const other = github.openPullRequest(renamedCode, {
+      title: 'Another fix',
+      body: `Closes ${issueRepo}#${String(issue)}`,
+      by: BY,
+    });
+    github.closePullRequest(renamedCode, pr.number, BY);
+    later();
+
+    await follow();
+
+    expect((await getIssue(db, codeRepo, issueRef))?.linkedPr).toMatchObject({ repo: renamedCode, number: other });
+    expect(
+      await issueRoomRef.claim({
+        issue: issueRef,
+        project: codeRepo,
+        githubId: kenji.githubId,
+        login: kenji.login,
+        agent: 'claude-code',
+        ownProject: false,
+        startCommit: sha,
+        slots: 3,
+      }),
+    ).toMatchObject({ ok: false, refusal: { code: 'pr_exists' } });
+  });
+
+  test('when a separate code repo is archived, rereading leaves linkedPr untouched', async () => {
+    const codeRepo = 'sample-owner/sample-code-archived';
+    const issueRepo = 'sample-owner/sample-issues-archived';
+    github.createRepo(codeRepo, { admins: [BY] });
+    github.createRepo(issueRepo, { admins: [BY] });
+    madeBefore(github, t0);
+    await registeredProject({ tags: ['help wanted'], issueRepo }, codeRepo);
+
+    const issue = github.openIssue(issueRepo, { title: 'Keep the hash in rewrites', labels: ['help wanted'], by: BY });
+    const issueRef = `${issueRepo}#${String(issue)}`;
+    const issueRoomRef = issueRoom(env.ISSUE_ROOM, issueRef);
+    const prNumber = github.openPullRequest(codeRepo, {
+      title: 'Keep the hash',
+      body: `Closes ${issueRepo}#${String(issue)}`,
+      by: 'priya',
+    });
+    const pr = { repo: codeRepo, number: prNumber, url: `${github.webUrl}/${codeRepo}/pull/${String(prNumber)}` };
+    const claimed = await issueRoomRef.claim({
+      issue: issueRef,
+      project: codeRepo,
+      githubId: priya.githubId,
+      login: priya.login,
+      agent: 'claude-code',
+      ownProject: false,
+      startCommit: sha,
+      slots: 3,
+    });
+    if (!claimed.ok) throw new Error(claimed.refusal.message);
+    const submitted = await issueRoomRef.submit({ claimId: claimed.claim.id, githubId: priya.githubId });
+    if (!submitted.ok) throw new Error(submitted.refusal.message);
+    const opened = await issueRoomRef.openPr({ claimId: claimed.claim.id, githubId: priya.githubId, pr });
+    if (!opened.ok) throw new Error(opened.refusal.message);
+    await addPr(db, { claimId: claimed.claim.id, pr, openedAt: Date.now() });
+    await syncTaggedIssues(jobDeps(github));
+
+    github.closePullRequest(codeRepo, pr.number, BY);
+    const state = github.state.repos[codeRepo.toLowerCase()];
+    if (state) state.archived = true;
+    later();
+
+    await follow();
+
+    expect((await getIssue(db, codeRepo, issueRef))?.linkedPr).toMatchObject({ repo: codeRepo, number: pr.number });
+  });
+
+  test('when a transferred issue answers from another repo with the same number, rereading ignores the foreign repo', async () => {
+    const { issue, pr } = await claimWithPr();
+    await syncTaggedIssues(jobDeps(github));
+    const foreign = 'sample-owner/foreign-repo';
+    github.createRepo(foreign, { admins: [BY] });
+    github.openPullRequest(foreign, { title: 'Foreign fix', body: `Closes ${APP}#${String(issue)}`, by: BY });
+    github.closePullRequest(APP, pr.number, BY);
+    later();
+
+    const deps = jobDeps(github);
+    const origRead = deps.github.read.bind(deps.github);
+    vi.spyOn(deps.github, 'read').mockImplementation(async (path, ...rest) => {
+      const result = await origRead(path, ...rest);
+      if (path === `/repos/${APP}/issues/${String(issue)}` && result.data && typeof result.data === 'object') {
+        return {
+          ...result,
+          data: { ...(result.data as Record<string, unknown>), repository_url: `${github.apiUrl}/repos/${foreign}` },
+        };
+      }
+      return result;
+    });
+
+    await follow(deps);
+
+    expect((await getIssue(db, APP, ref(issue)))?.linkedPr).toMatchObject({ repo: APP, number: pr.number });
+  });
+
   test.each([
     ['closed', (n: number) => { github.closeIssue(APP, n, BY); }],
     ['untagged', (n: number) => { github.unlabelIssue(APP, n, 'help wanted', BY); }],
