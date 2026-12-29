@@ -3596,20 +3596,20 @@ and count the hour's reads in one place. The rules are in
   the issue, then for an issue still open and tagged, one GraphQL query for
   its closing references, one REST read of the issue repo when GitHub gives
   it another name and one of the code repo when it is a separate repo, and
-  one timeline page or more, the reads a pass makes of an issue. When either
-  repo comes back unlisted or replaced, the reread leaves the copy alone for
-  the next pass. `keptIssue` is the one rule for which issues a pass
-  keeps, which the pass's lists and this read share, and `readCopy` the one
-  way a pass reads an issue's linked PR and tells its room. The read holds
-  the project, as a scheduled run does, and skips a project another run
-  holds, so the two never write the same copy at once. A skipped read, and
-  one a stop or a refusal cut short, stays in `prs.reread_due`, and each
-  later run tries it again, after reading the open PRs, until
-  `rereadIssue` says every copy asking for help was read. One that
-  returned false gets `prs.reread_failed_at` from `rereadFailed`, so
-  `listRereadsDue` puts it behind the reads that never failed. One a stop
-  cut short keeps its place, since it was the run that ran out. A pass in
-  progress skips the issues it read earlier in the pass, so it can't be
+  one timeline page or more, the reads a pass makes of an issue. When
+  either repo comes back unlisted or replaced, the reread leaves the copy
+  alone for the next pass. `keptIssue` is the one rule for which issues a
+  pass keeps, which the pass's lists and this read share, and `readCopy`
+  the one way a pass reads an issue's linked PR and tells its room. The
+  read holds the project, as a scheduled run does, and skips a project
+  another run holds, so the two never write the same copy at once. A
+  skipped read, and one a stop or a refusal cut short, stays in
+  `prs.reread_due`, and each later run tries it again, after reading the
+  open PRs, until `rereadIssue` says every copy asking for help was read.
+  One that returned false gets `prs.reread_failed_at` from `rereadFailed`,
+  so `listRereadsDue` puts it behind the reads that never failed. One a
+  stop cut short keeps its place, since it was the run that ran out. A pass
+  in progress skips the issues it read earlier in the pass, so it can't be
   counted on to read the issue again.
 - **A maintainer's refresh** is `project_status` with `refresh`, or "read
   issues now" on the project's settings page. It runs inside the MCP call
