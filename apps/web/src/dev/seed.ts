@@ -28,6 +28,7 @@ import {
   saveSubmission,
   setDelisted,
   setPrState,
+  setProjectDescription,
   setProjectStatus,
   sortFollowUps,
 } from '../db';
@@ -136,6 +137,7 @@ export async function seedSampleWork(): Promise<{
       now,
     );
     if (made) projects += 1;
+    await setProjectDescription(env.DB, project.repo, project.description);
     await saveIssues(
       env.DB,
       project.issues.map((issue) => ({

@@ -25,6 +25,7 @@ import {
   saveIssues,
   setDelisted,
   setPrState,
+  setProjectDescription,
   setProjectStatus,
 } from '../../src/db';
 import { SAMPLE_PROJECTS } from '../../src/dev/sample-work';
@@ -238,6 +239,36 @@ describe('the projects list', () => {
         { repo, tags: ['help wanted'], prMode: 'reviewed', waiting: 1, source: 'registered' },
       ],
     });
+  });
+
+  test("shows each repo's description as plain text on the page and in its markdown, and nothing for a repo without one", async () => {
+    await registeredProject();
+    await setProjectDescription(db, repo, 'Runs <img src=x onerror=alert(1)> & [links](https://example.com).');
+    await registeredProject({ tags: ['help wanted'] }, 'sample-owner/sample-bare');
+    await setProjectDescription(db, 'sample-owner/sample-bare', null);
+    await registeredProject({ tags: ['help wanted'] }, 'sample-owner/sample-unread');
+
+    const html = await (await workerFetch('http://localhost/projects')).text();
+    const markdown = await (await workerFetch('http://localhost/projects.md')).text();
+
+    expect(html).toContain('Runs &lt;img src=x onerror=alert(1)&gt; &amp; [links](https://example.com).</span>');
+    expect(html).not.toContain('<img src=x');
+    expect(html.match(/class="project-row__description"/g)).toHaveLength(1);
+    expect(markdown).toContain(
+      'GitHub description: “Runs \\<img src=x onerror=alert\\(1\\)\\> \\& \\[links\\]\\(https\\://example.com\\).”',
+    );
+    expect(markdown.match(/GitHub description/g)).toHaveLength(1);
+  });
+
+  test("the homepage's rows leave the description out", async () => {
+    await registeredProject();
+    await setProjectDescription(db, repo, 'Serves pages fast.');
+
+    for (const path of ['/', '/index.md']) {
+      const words = await (await workerFetch(`http://localhost${path}`)).text();
+      expect(words, path).toContain(repo);
+      expect(words, path).not.toContain('Serves pages fast.');
+    }
   });
 
   test('is the page at /projects, which sets no cookie, and says so when the database is down', async () => {
@@ -855,6 +886,13 @@ describe("the site's own paths", () => {
 });
 
 describe('the sample work', () => {
+  test("each sample project's description is the fake repo's own", () => {
+    for (const project of SAMPLE_PROJECTS) {
+      const fake = fakeRepos.find((r) => `${r.owner}/${r.name}` === project.repo);
+      expect(fake?.description, project.repo).toBe(project.description);
+    }
+  });
+
   test("a sample project listed from its policy quotes the fake repo's own file", () => {
     const listed = SAMPLE_PROJECTS.filter((project) => project.policy);
     expect(listed.map((project) => project.repo)).toEqual(['sample-owner/sample-bundler']);

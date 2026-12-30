@@ -77,6 +77,7 @@ interface SettingsRow {
   changed_at: number;
 }
 
+const repoDescription = issueSyncSchema.shape.description;
 const delistedMark = issueSyncSchema.shape.delisted.unwrap();
 
 const SELECT_PROJECT = `
@@ -337,6 +338,8 @@ export interface ProjectAskingForHelp {
    * claims holding a slot than its claims per issue.
    */
   waiting: number;
+  /** The code repo's description as the sync last read it, or null. */
+  description: string | null;
 }
 
 /**
@@ -355,19 +358,24 @@ export async function listProjectsAskingForHelp(
   // agent, is one rule in ./waiting.ts, which every list of them follows.
   const { results } = await db
     .prepare(
-      `SELECT p.*, s.settings, COUNT(*) OVER () AS total,
+      `SELECT p.*, s.settings, y.description, COUNT(*) OVER () AS total,
          (SELECT COUNT(*) FROM tagged_issues t WHERE t.project = p.repo AND ${waiting('?2')}) AS waiting
        FROM projects p
        JOIN project_settings s ON s.repo = p.repo AND s.version = p.settings_version
+       LEFT JOIN issue_syncs y ON y.project = p.repo
        WHERE ${ASKING_FOR_HELP}
        ORDER BY waiting DESC, p.added_at DESC, p.repo
        LIMIT ?1`,
     )
     .bind(mustParse(count, limit, 'limit'), checkTime(now))
-    .all<ProjectRow & { total: number; waiting: number }>();
+    .all<ProjectRow & { total: number; waiting: number; description: string | null }>();
   return {
     total: mustParse(count, results[0]?.total ?? 0, 'total'),
-    projects: results.map((row) => ({ project: toProject(row), waiting: mustParse(count, row.waiting, 'waiting') })),
+    projects: results.map((row) => ({
+      project: toProject(row),
+      waiting: mustParse(count, row.waiting, 'waiting'),
+      description: mustParse(repoDescription, row.description, 'description'),
+    })),
   };
 }
 

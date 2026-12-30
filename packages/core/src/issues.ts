@@ -32,6 +32,18 @@ export function foldIssueTitle(title: string): string {
   return foldUntrusted(title, MAX_ISSUE_TITLE);
 }
 
+/** The longest a repo's description is kept and shown, in graphemes: the most characters GitHub takes in one. */
+export const MAX_REPO_DESCRIPTION = 350;
+
+/**
+ * A repo's description as the site keeps and shows it: untrusted repo text,
+ * folded like an issue's title and cut to MAX_REPO_DESCRIPTION graphemes.
+ * Null for a repo with none, or one with nothing a person can see.
+ */
+export function foldRepoDescription(description: string | null): string | null {
+  return description === null ? null : foldUntrusted(description, MAX_REPO_DESCRIPTION) || null;
+}
+
 /** An issue's title as a tool sends it: already folded by foldIssueTitle. */
 export const issueTitle = z
   .string({ error: 'must be text' })
@@ -98,6 +110,12 @@ export const issueSyncSchema = z.object({
    * the sync read it.
    */
   language: z.string().max(100).nullable(),
+  /**
+   * The code repo's description, as GitHub gave it when the sync last read
+   * the repo, folded by foldRepoDescription, for the projects list. Null
+   * when it has none, or before the sync read it.
+   */
+  description: z.string().nullable().overwrite(foldRepoDescription),
   /**
    * Why GitHub showed the project's code repo or issue repo private,
    * archived, blocked, or gone when the sync last read them, in the words

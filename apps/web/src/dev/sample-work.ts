@@ -27,6 +27,8 @@ export const SAMPLE_PEOPLE = {
 
 export interface SampleProject {
   repo: string;
+  /** Its repo's description on the GitHub fake, as the sync would keep it. */
+  description: string | null;
   status: 'approved' | 'pending';
   tags: string[];
   prMode: 'automatic' | 'reviewed';
@@ -47,6 +49,7 @@ export interface SampleProject {
 export const SAMPLE_PROJECTS: SampleProject[] = [
   {
     repo: 'sample-owner/sample-app',
+    description: 'A sample app for tests and local development.',
     status: 'approved',
     tags: ['help wanted'],
     prMode: 'automatic',
@@ -55,6 +58,8 @@ export const SAMPLE_PROJECTS: SampleProject[] = [
   },
   {
     repo: 'sample-owner/sample-desktop',
+    description:
+      'A sample desktop setup with a window manager, a status bar, a launcher, a lock screen, themes, and dotfiles that install together. It keeps every setting in plain text, backs up what it replaces, and restores your old setup with one command. This made-up description is close to the 350 characters GitHub allows, to check how a long one looks.',
     status: 'approved',
     tags: ['ready'],
     prMode: 'reviewed',
@@ -66,6 +71,7 @@ export const SAMPLE_PROJECTS: SampleProject[] = [
   },
   {
     repo: 'sample-owner/sample-bundler',
+    description: 'Bundles <script> tags & ES modules for the web. *No* config needed.',
     status: 'approved',
     tags: ['contribution welcome'],
     prMode: 'reviewed',
@@ -80,6 +86,7 @@ export const SAMPLE_PROJECTS: SampleProject[] = [
   },
   {
     repo: 'sample-owner/sample-tools',
+    description: null,
     status: 'approved',
     tags: ['help wanted'],
     prMode: 'automatic',
@@ -88,6 +95,7 @@ export const SAMPLE_PROJECTS: SampleProject[] = [
   },
   {
     repo: 'sample-owner/sample-harbor',
+    description: 'A sample upload service for tests and local development.',
     status: 'pending',
     tags: ['help wanted'],
     prMode: 'reviewed',
@@ -98,6 +106,7 @@ export const SAMPLE_PROJECTS: SampleProject[] = [
   },
   {
     repo: 'sample-owner/sample-notes',
+    description: 'A sample notes app for tests and local development.',
     status: 'pending',
     tags: ['help wanted'],
     prMode: 'reviewed',
@@ -144,6 +153,7 @@ export const SAMPLE_CANDIDATES: SampleCandidate[] = [
 export const WORK_ONLY_PROJECTS: SampleProject[] = [
   {
     repo: 'sampleorg/samplenotes',
+    description: null,
     status: 'approved',
     tags: ['help wanted'],
     prMode: 'automatic',

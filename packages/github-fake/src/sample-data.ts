@@ -344,7 +344,9 @@ export const repos: SampleRepo[] = [
     // on another platform only, and denounces arjun.
     owner: 'sample-owner',
     name: 'sample-desktop',
-    description: 'A sample desktop setup for tests and local development.',
+    // Close to the longest GitHub takes.
+    description:
+      'A sample desktop setup with a window manager, a status bar, a launcher, a lock screen, themes, and dotfiles that install together. It keeps every setting in plain text, backs up what it replaces, and restores your old setup with one command. This made-up description is close to the 350 characters GitHub allows, to check how a long one looks.',
     language: 'Shell',
     license: 'MIT',
     stars: 8000,
@@ -388,10 +390,10 @@ export const repos: SampleRepo[] = [
     ],
   },
   {
-    // A project with nothing tagged yet.
+    // A project with nothing tagged yet, and no description.
     owner: 'sample-owner',
     name: 'sample-tools',
-    description: 'Sample tools for tests and local development.',
+    description: null,
     language: 'TypeScript',
     license: 'MIT',
     stars: 3000,
@@ -409,7 +411,8 @@ export const repos: SampleRepo[] = [
     // that allows AI help with conditions.
     owner: 'sample-owner',
     name: 'sample-bundler',
-    description: 'A sample bundler for tests and local development.',
+    // Characters that HTML and Markdown read as markup.
+    description: 'Bundles <script> tags & ES modules for the web. *No* config needed.',
     language: 'TypeScript',
     license: 'MIT',
     stars: 12000,

@@ -202,6 +202,38 @@ describe('reading tagged issues', () => {
     expect((await getIssueSync(db, APP))?.language).toBeNull();
   });
 
+  test("the sync keeps the code repo's description from the read it already makes, folded to one line, and drops it once GitHub has none", async () => {
+    // The issue repo has a description too, which isn't the project's.
+    await registeredProject({ tags: ['help wanted'], issueRepo: DESKTOP });
+    const repo = github.state.repos[APP];
+    if (!repo) throw new Error('missing sample repo');
+    const described = async () =>
+      (await listProjectsAskingForHelp(db, 5, Date.now())).projects.find((row) => row.project.repo === APP)?.description;
+
+    repo.description = '  Serves\npages\u202E \u200Bfast. ';
+    await sync();
+    const first = await described();
+    const reads = callsTo(github, 'GET /repos/{owner}/{repo}').length;
+    repo.description = ' \u200B ';
+    later();
+    await sync();
+    const blank = await described();
+    repo.description = 'a'.repeat(400);
+    later();
+    await sync();
+    const long = await described();
+    repo.description = null;
+    later();
+    await sync();
+
+    expect(first).toBe('Serves pages fast.');
+    // One read of the code repo, and one of the issue repo.
+    expect(reads).toBe(2);
+    expect(blank).toBeNull();
+    expect(long).toBe(`${'a'.repeat(347)}...`);
+    expect(await described()).toBeNull();
+  });
+
   test('an issue with an excluded tag is left out, and leaves the cache once it gets one', async () => {
     await registeredProject({ tags: ['help wanted'], excludedTags: ['good first issue'] });
     const kept = tagged('Log the rewrite rules');
