@@ -372,6 +372,7 @@ describe('the leaderboard page', () => {
     expect(formatRate(2 / 3)).toBe('67%');
     expect(formatRate(0)).toBe('0%');
     expect(formatRate(null)).toBe('none yet');
+    expect([0, 999_499, 999_500, 999_999, 1_000_000].map(formatTokens)).toEqual(['0', '999K', '1M', '1M', '1M']);
     expect([950, 1500, 12_000, 3_100_000, 45_000_000].map(formatTokens)).toEqual(['950', '1.5K', '12K', '3.1M', '45M']);
   });
 
