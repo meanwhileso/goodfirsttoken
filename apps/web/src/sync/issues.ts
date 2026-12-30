@@ -24,6 +24,7 @@ import {
   releaseProject,
   saveIssues,
   setDelisted,
+  setProjectDescription,
   setProjectLanguage,
   setProjectStatusFrom,
 } from '../db';
@@ -129,6 +130,7 @@ interface RestRepo {
   visibility?: unknown;
   archived?: unknown;
   language?: unknown;
+  description?: unknown;
 }
 
 // https://docs.github.com/en/rest/issues/issues#list-repository-issues
@@ -213,13 +215,14 @@ function notGitHub(repo: string): SyncStopped {
  * Found, a 451 with its JSON body, or a repo that says it is private or
  * archived. Any other 404 or 451, or a repo in a form GitHub doesn't send,
  * stops the run, so a proxy or a wrong GH_API_URL never pauses a project.
- * The repo's main language comes back too, or null when GitHub names none,
- * and its GitHub ID, for the caller to compare with the one it keeps.
+ * The repo's main language and its description come back too, each null
+ * when GitHub gives none, and its GitHub ID, for the caller to compare with
+ * the one it keeps.
  */
 async function readRepo(
   github: ServiceGitHub,
   repo: string,
-): Promise<{ name: string; language: string | null; identity: RepoIdentity } | { unlisted: string }> {
+): Promise<{ name: string; language: string | null; description: string | null; identity: RepoIdentity } | { unlisted: string }> {
   let found: RestRepo;
   try {
     found = (await github.read<RestRepo>(`/repos/${repo}`)).data;
@@ -243,7 +246,8 @@ async function readRepo(
   }
   if (found.archived) return { unlisted: delistedReason(repo, 'archived') };
   const language = typeof found.language === 'string' && found.language.length <= 100 ? found.language : null;
-  return { name: found.full_name, language, identity };
+  const description = typeof found.description === 'string' ? found.description : null;
+  return { name: found.full_name, language, description, identity };
 }
 
 /**
@@ -278,15 +282,17 @@ function reposOf(project: ProjectRecord): string[] {
  * it when it is approved. Both public and open take the mark off. A
  * project kept before IDs were has each ID filled in here, once, as
  * src/projects/repo-id.ts says. The names GitHub gives the repos now and
- * the code repo's main language, or why the project is delisted.
+ * the code repo's main language and description, or why the project is
+ * delisted.
  */
 async function readRepos(
   deps: SyncDeps,
   project: ProjectRecord,
-): Promise<{ names: string[]; language: string | null } | { unlisted: string }> {
+): Promise<{ names: string[]; language: string | null; description: string | null } | { unlisted: string }> {
   const { db, github, now } = deps;
   const names: string[] = [];
   let language: string | null = null;
+  let description: string | null = null;
   for (const repo of reposOf(project)) {
     const read = await readRepo(github, repo);
     const kept = 'unlisted' in read || (await isProjectRepo(db, project.repo, repo, read.identity));
@@ -298,10 +304,10 @@ async function readRepos(
       return found;
     }
     names.push(found.name);
-    if (repo === project.repo) language = found.language;
+    if (repo === project.repo) ({ language, description } = found);
   }
   await setDelisted(db, project.repo, null, now());
-  return { names, language };
+  return { names, language, description };
 }
 
 function labelsOf(issue: RestIssue): string[] {
@@ -595,6 +601,8 @@ export async function syncProject(deps: SyncDeps, project: ProjectRecord, run?: 
     // The code repo's language ranks the project's issues for donors who
     // name languages among their interests.
     await setProjectLanguage(db, project.repo, repos.language);
+    // The projects list shows its description.
+    await setProjectDescription(db, project.repo, repos.description);
 
     const passStart = await beginPass(db, project.repo, now());
     const listed = await listTagged(github, issueRepo, project.settings.tags, project.settings.excludedTags);

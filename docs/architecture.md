@@ -1811,7 +1811,7 @@ in `people`.
 | `project_settings` | Save of a project's settings: the whole settings, who saved them, and when | `repo`, `version` |
 | `project_status_changes` | Change of a project's status: the status, the reason, who made it, and when | `id` |
 | `tagged_issues` | Project's copy of an open tagged issue, as the last sync read it: title, labels, linked open PR with the ways the sync found it, and sync time | `project`, `issue_repo`, `number` |
-| `issue_syncs` | Project the sync has started on: when its pass in progress started, when its last whole pass finished, when a maintainer last refreshed it, until when a run holds it, its code repo's main language, why GitHub delists it, if it does, and since when, and when the sync last read its repos | `project` |
+| `issue_syncs` | Project the sync has started on: when its pass in progress started, when its last whole pass finished, when a maintainer last refreshed it, until when a run holds it, its code repo's main language and description, why GitHub delists it, if it does, and since when, and when the sync last read its repos | `project` |
 | `claims` | Claim, mirrored from its issue room: issue, project, claimant, login when they claimed, agent, own-project flag, start commit, token estimate, state, times, release reason, PR, and the room's revision | `id` |
 | `prs` | PR opened for a claim: repo, number, link, state, when it opened, merged, and closed, when a session told its donor it ended, what the reads of its reviews and its conversation covered and when the last one saved was made, whether its issue waits to be read again, and when that read last failed, and for follow-through, when a run last checked it, the run that holds its lease and until when, what that run's round did, and its rounds in all, on the UTC day of the last one, and that answered bots, when the newest read of its head was made, and when a run told the donor it waited 14 days and asked a maintainer to review again | `claim_id` |
 | `follow_ups` | What the PR job read on a claim's open PR that a donor's agent answers: a maintainer's or a review bot's review, comment on a line, or comment in the conversation, or the PR's failed checks or conflict. Its kind, GitHub's ID for it, or the SHAs for checks and a conflict, the author and whether a maintainer or a bot, the text folded and cut, the file, the link, when it was written and read, when a tool showed it and when it settled, its state and outcome, the agent's question for the donor, and the link of the agent's reply | `claim_id`, `comment_id` |
@@ -2043,6 +2043,9 @@ that break the rules, so it returns the problems for the caller to show.
 - **Migration `20261223023657_candidate_repo_id.sql`** adds
   `crawl_candidates.repo_id`. Older finds keep null. Another repo can
   take the name, so the queue matches no requests for those finds.
+- **Migration `20261230095509_repo_description.sql`** adds
+  `issue_syncs.description`, the code repo's description, for the projects
+  list. It is null until the sync next reads the repo.
 
 ### Who sees what
 
@@ -2866,11 +2869,13 @@ under The projects list and The project page.
 - **The list is the homepage's.** `loadProjectsList` calls
   `listProjectsAskingForHelp` with a limit of 1,000, so the list has the
   homepage's projects, order, and waiting counts, and adds how each got in
-  from the project's record. The filter and the search run in the page
-  over what it loaded, with `filterProjects` in `src/project/list.ts`.
-  Their controls sit in a `fieldset` that is disabled in the server's
-  render and enabled from the page's first render after hydration, so
-  they look off until they work, and a test can wait for them.
+  from the project's record, and the repo's description from
+  `issue_syncs.description`. A page load asks GitHub for nothing. The
+  filter and the search run in the page over what it loaded, with
+  `filterProjects` in `src/project/list.ts`. Their controls sit in a
+  `fieldset` that is disabled in the server's render and enabled from the
+  page's first render after hydration, so they look off until they work,
+  and a test can wait for them.
 - **One waiting rule.** `src/db/waiting.ts` holds the SQL for a project
   asking for help, `ASKING_FOR_HELP`, which reads the sync's mark with
   `DELISTED`, a cached copy that carries a tag, the slots its claims hold
@@ -3391,6 +3396,9 @@ and count the hour's reads in one place. The rules are in
   gives its `language`, which `setProjectLanguage` keeps in
   `issue_syncs.language` for ranking suggestions. It costs no call of its
   own.
+- **The code repo's description** comes from the same read.
+  `setProjectDescription` keeps it in `issue_syncs.description`, folded by
+  `foldRepoDescription` in core, for the projects list.
 - **Delisting** writes the mark first, `issue_syncs.delisted` with the
   reason `delistedReason` in core gives for what GitHub showed, through
   `setDelisted` in `src/db/syncs.ts`, so the page is hidden

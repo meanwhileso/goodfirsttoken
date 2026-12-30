@@ -150,7 +150,8 @@ export function homeMarkdown(origin: string, data: HomeData): string {
 
 function projectRow(origin: string, project: Omit<ListedProject, 'source'> & { source?: ListedProject['source'] }): string {
   const got = project.source === undefined ? '' : `, ${sourceWords(project.source, project.fromPost)}`;
-  return `${link(project.repo, `${origin}/${project.repo}`)}: tagged ${project.tags.map(text).join(', ')}, ${plural(project.waiting, 'issue', 'issues')} waiting, ${text(project.prMode)} PRs${got}`;
+  const about = project.description === undefined ? '' : `. GitHub description: “${text(project.description)}”`;
+  return `${link(project.repo, `${origin}/${project.repo}`)}: tagged ${project.tags.map(text).join(', ')}, ${plural(project.waiting, 'issue', 'issues')} waiting, ${text(project.prMode)} PRs${got}${about}`;
 }
 
 export function projectsMarkdown(

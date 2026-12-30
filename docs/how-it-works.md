@@ -2356,6 +2356,8 @@ Delisting below.
 - Each read of the project's code repo also keeps its main language, as
   GitHub names it, or none. Suggestions rank by it, under
   [The donor's tools](#the-donors-tools).
+- The read that starts a pass keeps the repo's description too, or none.
+  [The projects list](#the-projects-list) shows it.
 
 **Read on approval.** An admin's action that leaves a project approved, under
 [The admin queue](#the-admin-queue), starts a read of its tagged issues at
@@ -5468,6 +5470,10 @@ it shows is in [brand/brief-website.md](../brand/brief-website.md).
 - Each row is the homepage's row, with how the project got in:
   `registered by its maintainers`, `listed from its AI policy`, or
   `listed from a maintainer's post` for a listing made from a post on X.
+- Each row also has the repo's description from GitHub, as the
+  [sync](#tagged-issues) last read it. It shows as plain text, cut to two
+  lines on the page. A repo with no description, or one the sync hasn't
+  read yet, has none on its row. The search doesn't read it.
 - The chips filter by PR mode: `all`, `automatic PRs`, or `reviewed PRs`.
   The search keeps the projects whose repo, or one of whose tags, holds the
   words typed, ignoring case and the spaces around them. The two apply

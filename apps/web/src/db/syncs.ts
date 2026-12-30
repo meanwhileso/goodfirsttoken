@@ -13,6 +13,7 @@ interface SyncRow {
   refreshed_at: number | null;
   reading_until: number | null;
   language: string | null;
+  description: string | null;
   delisted: string | null;
   delisted_at: number | null;
   repos_read_at: number | null;
@@ -28,6 +29,7 @@ function toSync(row: SyncRow): IssueSync {
       refreshedAt: row.refreshed_at,
       readingUntil: row.reading_until,
       language: row.language,
+      description: row.description,
       delisted: row.delisted,
       delistedAt: row.delisted_at,
       reposReadAt: row.repos_read_at,
@@ -37,6 +39,7 @@ function toSync(row: SyncRow): IssueSync {
 }
 
 const languageOf = issueSyncSchema.shape.language;
+const descriptionOf = issueSyncSchema.shape.description;
 const delistedFor = issueSyncSchema.shape.delisted;
 
 /** Keeps the code repo's main language as GitHub named it, or null when it names none. */
@@ -48,6 +51,18 @@ export async function setProjectLanguage(db: D1Database, project: string, langua
        ON CONFLICT (project) DO UPDATE SET language = ?2`,
     )
     .bind(mustParse(repoName, project, 'project'), mustParse(languageOf, language, 'language'))
+    .run();
+}
+
+/** Keeps the code repo's description as GitHub gave it, folded, or null when it has none. */
+export async function setProjectDescription(db: D1Database, project: string, description: string | null): Promise<void> {
+  await db
+    .prepare(
+      `INSERT INTO issue_syncs (project, pass_started_at, read_at, refreshed_at, reading_until, description)
+       VALUES (?1, NULL, NULL, NULL, NULL, ?2)
+       ON CONFLICT (project) DO UPDATE SET description = ?2`,
+    )
+    .bind(mustParse(repoName, project, 'project'), mustParse(descriptionOf, description, 'description'))
     .run();
 }
 

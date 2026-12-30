@@ -86,6 +86,25 @@ test('the list filters by PR mode and searches by repo and by tag', async ({ pag
   await shown([APP, TOOLS], [DESKTOP, BUNDLER]);
 });
 
+test("a repo's description shows on its row, a long one cut to two lines, and the search doesn't read it", async ({ page, request }) => {
+  await seed(request);
+  const description = (repo: string) => row(page, repo).locator('.project-row__description');
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await openList(page);
+    await expect(description(APP)).toHaveText('A sample app for tests and local development.');
+    await expect(description(BUNDLER)).toHaveText('Bundles <script> tags & ES modules for the web. *No* config needed.');
+    await expect(description(TOOLS)).toHaveCount(0);
+    const long = await description(DESKTOP).evaluate((el) => ({
+      lines: Math.round(el.clientHeight / parseFloat(getComputedStyle(el).lineHeight)),
+      cut: el.scrollHeight > el.clientHeight,
+    }));
+    expect(long, `at ${String(width)}px`).toEqual({ lines: 2, cut: true });
+  }
+  await page.getByRole('searchbox', { name: 'Search projects' }).fill('window manager');
+  await expect(page.getByText('No projects match your search.')).toBeVisible();
+});
+
 test('a project listed from its policy says so on the list, and its page quotes the policy, links its file, and offers a takeover', async ({
   page,
   request,

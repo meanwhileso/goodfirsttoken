@@ -16,6 +16,8 @@ export interface ProjectRowData {
   waiting: number;
   /** How it got in, when the row says so. */
   source?: ProjectSource;
+  /** The repo's description on GitHub, when it has one and the row shows it. */
+  description?: string;
   /** True for a listing made from a maintainer's post on X rather than the repo's docs. */
   fromPost?: boolean;
 }
@@ -26,6 +28,7 @@ export function ProjectRow({ project }: { project: ProjectRowData }) {
       <a className="project-row" href={`/${project.repo}`}>
         <span className="project-row__title mono">{project.repo}</span>
         <span className="project-row__meta">
+          {project.description && <span className="project-row__description">{project.description}</span>}
           {project.tags.map((tag) => (
             <Tag key={tag}>{tag}</Tag>
           ))}

@@ -67,12 +67,13 @@ export async function loadProjectsList(now = Date.now()): Promise<ProjectsListRe
     return {
       state: 'ready',
       total,
-      projects: projects.map(({ project, waiting }) => ({
+      projects: projects.map(({ project, waiting, description }) => ({
         repo: project.repo,
         tags: project.settings.tags,
         prMode: project.settings.prMode,
         waiting,
         source: project.source,
+        ...(description === null ? {} : { description }),
         ...(project.policy?.maintainerPost === undefined ? {} : { fromPost: true }),
       })),
     };
