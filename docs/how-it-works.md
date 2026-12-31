@@ -3232,8 +3232,11 @@ a donor's work.
   `branch_not_found`. Its repo must be the code repo, or a repo GitHub names
   as forked from it, directly or at the root of its fork network, or the
   code repo's old name after a rename, or the submit is refused with
-  `branch_elsewhere`. Once a submit took a branch, a
-  later one must name the same repo.
+  `branch_elsewhere`. Until the PR opens, each submit must name the repo
+  the first submit named. After that, a fix must come from the PR's head
+  repo, even if that repo changed its name. If GitHub no longer shows
+  the claim's branch as the PR's head, the fix is refused with
+  `github_refused`.
 - GitHub must show the branch in that repo at the head the agent named, or
   the submit is refused with `branch_not_found`, which names the head
   GitHub shows.
@@ -4931,9 +4934,9 @@ tool say what to do with each one on its list, under
 | `skill_outdated` | A submit sent `files`, as skills before 0.6.5 did. The message names the update and the branch to push |
 | `no_changes` | A pushed branch has no commits past the default branch, or changes no file, or a fix names the last submit's head |
 | `branch_moved` | From `open_pr`, the claim's branch moved from the head its submit checked |
-| `github_refused` | GitHub gave no comparison of a pushed branch with the start commit or the default branch, so it couldn't be checked |
+| `github_refused` | GitHub gave no comparison for a submit, or didn't show the claim's branch and its repo on the open PR |
 | `branch_not_found` | A pushed branch doesn't have the claim's name, or GitHub shows no such branch in the repo named, or its head isn't the commit the agent named |
-| `branch_elsewhere` | A pushed branch is in a repo that isn't the code repo or a fork of it, or isn't the repo an earlier submit took the branch from |
+| `branch_elsewhere` | The branch must be in the code repo or a fork. Before a PR opens, it must stay in the first submit's repo. A fix must come from the open PR's head repo |
 | `not_from_start` | The claim's start commit isn't an ancestor of a pushed branch's head |
 | `trailer_missing` | A commit on a pushed branch, other than a merge, lacks the trailer the project names |
 | `not_cleared` | Recording a PR for work `open_pr` hasn't cleared to open |
@@ -6799,9 +6802,11 @@ A deployment can serve them from a static host, on a hostname of its own.
 - `submit_work` reads the code repo as claiming does, the issue, the
   branch's repo when it is a fork, the branch, comparisons of its head with
   the start commit and with the default branch, the issue's linked PRs,
-  and the branch each of those PRs comes from. A submit with `files` reads
-  nothing. `open_pr` reads the code repo, the issue and its linked PRs,
-  and the branch's head. `record_pr` reads the code repo and the PR.
+  and the branch each of those PRs comes from. A fix skips the issue and
+  its linked PRs. It reads the claim's PR once for its head repo and
+  branch, and compares the fix with the last submit's head. A submit
+  with `files` reads nothing. `open_pr` reads the code repo, the issue
+  and its linked PRs, and the branch's head. `record_pr` reads the code repo and the PR.
   `my_work` reads the issue and linked PRs of each claim whose work waits
   in the review queue, and for cleared work, the branch's head and the
   branch each linked PR comes from. Resuming a claim with `claim_issue`
