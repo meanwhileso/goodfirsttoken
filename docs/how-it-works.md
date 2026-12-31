@@ -6802,11 +6802,13 @@ A deployment can serve them from a static host, on a hostname of its own.
 - `submit_work` reads the code repo as claiming does, the issue, the
   branch's repo when it is a fork, the branch, comparisons of its head with
   the start commit and with the default branch, the issue's linked PRs,
-  and the branch each of those PRs comes from. A fix skips the issue and
-  its linked PRs. It reads the claim's PR once for its head repo and
-  branch, and compares the fix with the last submit's head. A submit
-  with `files` reads nothing. `open_pr` reads the code repo, the issue
-  and its linked PRs, and the branch's head. `record_pr` reads the code repo and the PR.
+  and the branch each of those PRs comes from. A fix still reads the
+  issue for its title. It skips the eligibility check and the search for
+  linked PRs. It reads the head repo and branch from the claim's PR
+  and compares the fix with the last submit's head. GitHub can redirect
+  a read after a repo changes its name. A submit with `files` reads
+  nothing. `open_pr` reads the code repo, the issue and its linked PRs,
+  and the branch's head. `record_pr` reads the code repo and the PR.
   `my_work` reads the issue and linked PRs of each claim whose work waits
   in the review queue, and for cleared work, the branch's head and the
   branch each linked PR comes from. Resuming a claim with `claim_issue`
