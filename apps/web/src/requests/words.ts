@@ -13,9 +13,9 @@ export function pushedAgo(now: number, pushedAt: number): string {
   const days = Math.max(0, Math.floor((now - pushedAt) / DAY));
   if (days < 1) return 'pushed today';
   if (days < 60) return `pushed ${String(days)} ${days === 1 ? 'day' : 'days'} ago`;
-  const months = Math.floor(days / 30);
-  if (months < 24) return `pushed ${String(months)} months ago`;
-  return `pushed ${String(Math.floor(days / 365))} years ago`;
+  const years = Math.floor(days / 365);
+  if (years >= 2) return `pushed ${String(years)} years ago`;
+  return `pushed ${String(Math.floor(days / 30))} months ago`;
 }
 
 /** A repo's stars and last push, like `★ 312 · pushed 2 days ago`. */
