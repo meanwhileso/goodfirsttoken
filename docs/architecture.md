@@ -832,9 +832,13 @@ The rules are in [how-it-works.md](how-it-works.md#the-donors-tools).
   the branch's repo when it is a fork, the branch, a comparison with the
   start commit, one with the default branch, the issue's closing
   references and timeline, and one read of each PR on the issue, for the
-  branch it comes from. GitHub's comparison lists at most 250 commits and
-  300 files, so a longer one sends the work to review. The fake lists
-  every commit.
+  branch it comes from. A fix still reads the issue for its title, but
+  skips the eligibility check and the search for linked PRs. It calls
+  `BranchReader.pullHead` once for the claim's PR. That follows a renamed
+  fork even if another repo took its old name. A fix also adds the
+  comparison with the last submit. GitHub's comparison lists at most
+  250 commits and 300 files, so a longer one sends the work to review.
+  The fake lists every commit.
 - **Clearing and recording.** `open_pr` reads the branch's head, and
   `clear` saves the clearance with `setClearance`. `record_pr` reads the PR
   with `BranchReader.pull`, checks it with `pullMismatch`, and records it

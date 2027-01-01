@@ -1408,6 +1408,71 @@ describe('a branch the agent pushed', () => {
     expect(result.structuredContent).toMatchObject({ branch: { repo: `${APP}-next`, name } });
   });
 
+  test.each([
+    [APP, `${APP}-next`],
+    [FORK, `${FORK}-next`],
+    [FORK, FORK.toUpperCase()],
+  ] as const)('a fix on an open PR follows the branch after a rename from %s, submitted as %s', async (repo, pushed) => {
+    await project(APP, automatic);
+    const issue = await tagged(APP);
+    if (repo === APP) repoState(APP).collaborators.priya = 'write';
+    const priya = await donor('priya');
+    const { claimId, start } = await claim(priya, issue);
+    const name = branchOf(issue, claimId);
+    const submitted = await submit(priya, claimId, { 'a.txt': 'a\n' });
+    await openAndRecord(priya, claimId, submitted.structuredContent?.toOpen as ToOpen);
+    const renamed = `${repo}-next`;
+    github.renameRepo(repo, renamed);
+    const head = push(renamed, name, start, 'priya', { 'a.txt': 'b\n' });
+
+    const fixed = await call(priya, 'submit_work', { claimId, branch: { repo: pushed, name, head }, ...NOTES });
+
+    expect(fixed.structuredContent, textOf(fixed)).toMatchObject({ state: 'pr_opened', branch: { repo: renamed, name }, commit: { sha: head } });
+    expect(await getSubmission(env.DB, claimId)).toMatchObject({ repo: renamed, commit: head });
+  });
+
+  test("a different fork that took the old name can't replace an open PR's branch", async () => {
+    await project(APP, automatic);
+    const issue = await tagged(APP);
+    const priya = await donor('priya');
+    const { claimId, start } = await claim(priya, issue);
+    const name = branchOf(issue, claimId);
+    const submitted = await submit(priya, claimId, { 'a.txt': 'a\n' });
+    await openAndRecord(priya, claimId, submitted.structuredContent?.toOpen as ToOpen);
+    const before = await getSubmission(env.DB, claimId);
+    const renamed = `${FORK}-next`;
+    github.renameRepo(FORK, renamed);
+    const other = await pushTarget('lena', APP);
+    github.renameRepo(other, FORK);
+    const head = push(FORK, name, start, 'priya', { 'a.txt': 'other\n' });
+
+    for (const repo of [FORK, other]) {
+      const moved = await call(priya, 'submit_work', { claimId, branch: { repo, name, head }, ...NOTES });
+      expect(refusalOf(moved), textOf(moved)).toBe('branch_elsewhere');
+      expect(textOf(moved)).toContain(`${renamed}:${name}`);
+    }
+    expect(await getSubmission(env.DB, claimId)).toEqual(before);
+  });
+
+  test.each(['repo', 'branch'] as const)("a fix isn't taken when GitHub no longer shows the PR's head %s", async (missing) => {
+    await project(APP, automatic);
+    const issue = await tagged(APP);
+    const priya = await donor('priya');
+    const { claimId } = await claim(priya, issue);
+    const submitted = await submit(priya, claimId, { 'a.txt': 'a\n' });
+    const { number } = await openAndRecord(priya, claimId, submitted.structuredContent?.toOpen as ToOpen);
+    const pull = repoState(APP).issues[String(number)]?.pull;
+    if (!pull) throw new Error('the fake has no PR');
+    const before = await getSubmission(env.DB, claimId);
+    if (missing === 'repo') pull.head.repo = null;
+    else pull.head.ref = 'another-branch';
+
+    const refused = await submit(priya, claimId, { 'a.txt': 'b\n' });
+
+    expect(refusalOf(refused), textOf(refused)).toBe('github_refused');
+    expect(await getSubmission(env.DB, claimId)).toEqual(before);
+  });
+
   test('open_pr clears a pushed branch only at the head its submit checked', async () => {
     await project(APP, reviewed);
     const priya = await donor('priya');

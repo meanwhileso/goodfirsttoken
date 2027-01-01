@@ -265,8 +265,8 @@ async function submitPushed(
       refusal('branch_not_found', `Claim ${claim.id}'s branch is ${branch}, and ${pushed.name} isn't it, so nothing was taken. Push your work to ${branch}, and submit again.`),
     );
   }
-  // A claim's branch stays in the repo its first submit named.
-  if (earlier !== null && lower(earlier.repo) !== lower(pushed.repo)) {
+  // Until a PR opens, the first submit names the repo the branch stays in.
+  if (claim.pr === null && earlier !== null && lower(earlier.repo) !== lower(pushed.repo)) {
     return refuse(
       refusal('branch_elsewhere', `Claim ${claim.id}'s branch is in ${earlier.repo}, so nothing was taken from ${pushed.repo}. Push your work to ${earlier.repo}:${branch}, and submit again.`),
     );
@@ -283,6 +283,21 @@ async function submitPushed(
       );
     }
     repo = found.name;
+  }
+  // After the PR opens, its head tells us where the branch is now. The
+  // repo may have moved, and another fork may have taken its old name.
+  if (claim.pr !== null) {
+    const from = await reads.pullHead(claim.pr.repo, claim.pr.number);
+    if (from?.repo == null || from.ref !== branch) {
+      return refuse(
+        refusal('github_refused', `GitHub didn't show ${branch} as the branch of ${claim.pr.url}, so nothing was taken. Check the PR's branch before submitting again.`),
+      );
+    }
+    if (lower(from.repo) !== lower(repo)) {
+      return refuse(
+        refusal('branch_elsewhere', `Claim ${claim.id}'s branch is in ${from.repo}, so nothing was taken from ${pushed.repo}. Push your work to ${from.repo}:${branch}, and submit again.`),
+      );
+    }
   }
   const head = await reads.branchHead(repo, branch);
   if (typeof head !== 'string') {
