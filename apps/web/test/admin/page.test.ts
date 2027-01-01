@@ -360,6 +360,22 @@ describe("the admin page's forms", () => {
     });
   });
 
+  test('a reason of several lines that fills the field is kept, with each line break as LF', async () => {
+    const browser = await signedIn('sample-admin');
+    const id = harborId(await (await browser.fetch('/admin')).text());
+    // The field takes 500 characters and counts a line break as one. A browser sends it as CR LF.
+    const first = 'The notes ask agents to skip the tests.\n\n';
+    const reason = first + 'x'.repeat(500 - first.length);
+
+    const html = await back(
+      browser,
+      await browser.post('/admin', { action: 'decide', id, decision: 'reject', reason: reason.replaceAll('\n', '\r\n') }),
+    );
+
+    expect(html).toContain(`Rejected ${HARBOR}.`);
+    expect(await getProject(env.DB, HARBOR)).toMatchObject({ status: 'rejected', statusReason: reason });
+  });
+
   test('approving lists the registration, and the page says so', async () => {
     const browser = await signedIn('sample-admin');
     const id = harborId(await (await browser.fetch('/admin')).text());
@@ -484,6 +500,27 @@ describe("the admin page's forms", () => {
       status: 'approved',
       source: 'policy',
       settings: { tags: ['contribution welcome', 'help wanted'] },
+    });
+  });
+
+  test('a policy of several lines listed by hand is kept with each line break as LF', async () => {
+    const browser = await signedIn('sample-admin');
+
+    const html = await back(
+      browser,
+      await browser.post('/admin', {
+        action: 'add',
+        repo: BUNDLER,
+        url: `https://github.com/${BUNDLER}/blob/main/CONTRIBUTING.md`,
+        quote: 'AI help is fine.\r\n\r\nWrite the PR description yourself.',
+        tier: 'allows_with_conditions',
+        tags: 'help wanted',
+      }),
+    );
+
+    expect(html).toContain(`Listed ${BUNDLER} from its AI policy.`);
+    expect(await getProject(env.DB, BUNDLER)).toMatchObject({
+      policy: { quote: 'AI help is fine.\n\nWrite the PR description yourself.' },
     });
   });
 
