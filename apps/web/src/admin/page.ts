@@ -223,9 +223,14 @@ function text(status: number, body: string): Response {
   });
 }
 
+/**
+ * A form field's text, or undefined when it is blank. A browser sends each
+ * line break in a form as CR LF, and counts it as one character of the
+ * field's maxLength, so it is read as LF.
+ */
 function field(form: FormData, name: string): string | undefined {
   const value = form.get(name);
-  return typeof value === 'string' && value.trim() !== '' ? value : undefined;
+  return typeof value === 'string' && value.trim() !== '' ? value.replace(/\r\n?/g, '\n') : undefined;
 }
 
 /** Labels typed as a list separated by commas. */

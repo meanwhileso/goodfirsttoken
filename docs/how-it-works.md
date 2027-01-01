@@ -2297,6 +2297,8 @@ is in [brand/brief-website.md](../brand/brief-website.md).
   `Origin`, like the site's other forms, and anything else is refused with
   `403`. A form from someone who isn't an admin gets `404` and changes
   nothing.
+- A browser sends each line break in a form as CR LF. It is read as LF, so
+  a reason or a quote that fits its field fits the limit too.
 - After a form, the page says what it did, or why nothing changed. The
   words ride in the address back to the page, signed with `AUTH_SECRET`,
   so a link someone else made shows none of its words.
