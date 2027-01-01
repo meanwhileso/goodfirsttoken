@@ -2730,7 +2730,9 @@ The rules are in [how-it-works.md](how-it-works.md#the-issue-page).
   that loads later agree. A lane's state follows the events, the same moves
   `nextClaimState` makes. The glance adds what the events can't say: the
   open PRs, as repos and numbers, and the claims that have no event the page
-  may see.
+  may see. A claim's PR that closed and opened again has no event for the
+  second, so `loadIssue` clears the lane's `closed` when the glance holds
+  that PR open.
 - **Blocked donors.** Their events are left out of the history, so they have
   no lane. The glance still holds their claims, so the page counts the ones
   holding a slot, and each claim, without naming them. When the room's D1
