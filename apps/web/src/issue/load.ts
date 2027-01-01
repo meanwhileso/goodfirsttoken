@@ -136,6 +136,14 @@ async function read(request: Request, asked: string): Promise<IssuePageResult> {
   }
   view.openPrs = open;
 
+  // The room makes no event when a claim's closed PR opens again, so the
+  // fold leaves its lane closed. The room's open PRs say it is open.
+  view.lanes = view.lanes.map((lane) => {
+    const { pr, prOutcome } = lane;
+    const reopened = prOutcome === 'closed' && pr !== null && glance.prs.some((held) => samePr(held, pr));
+    return reopened ? { ...lane, prOutcome: null } : lane;
+  });
+
   const issue = tagged?.copy.issue ?? glance.issue ?? mirrored[0]?.issue ?? asked;
   const { repo, number } = splitIssue(issue);
   return {

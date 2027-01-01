@@ -5678,6 +5678,9 @@ side. What it shows, and in what order, is in
   room's `pr_merged` or `pr_closed` event: `merged`, or `PR closed`, linked
   to the PR. The lane stays, since the claim stays `pr_opened`, and the
   timeline shows the event.
+- When a closed PR opens again, under Reopened in [PRs](#prs), its lane
+  shows the PR open again. The room makes no event for it, so the page shows
+  that when it loads, and the timeline keeps the close.
 
 **The slots** are the claims per issue of the project the page follows,
 each a ring, filled while a claim takes it.

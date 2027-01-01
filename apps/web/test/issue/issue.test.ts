@@ -354,6 +354,41 @@ describe('the slots', () => {
     expect(page.view.openPrs).toEqual([]);
   });
 
+  test("once a claim's closed PR opens again, its lane says the PR is open, and then how it ends", async () => {
+    await tag();
+    const [p, k] = [await claim(priya), await claim(kenji, 'codex')];
+    await openPr(p, 57);
+    await openPr(k, 58);
+    await room().claimPrEnded({ claimId: p.id, pr: prRef(57), merged: false });
+    await room().claimPrEnded({ claimId: k.id, pr: prRef(58), merged: false });
+
+    await room().claimPrReopened({ claimId: p.id, pr: prRef(57) });
+    const page = await load();
+    const markdown = await (await workerFetch(`http://localhost/${repo}/issues/${number}.md`)).text();
+
+    // kenji's PR is still closed, though another PR is open on the issue.
+    expect(page.view.openPrs).toEqual([prLink(57)]);
+    expect(lanesInPlay(page.view).map((lane) => [lane.login, lane.state, lane.prOutcome])).toEqual([
+      ['priya', 'pr_opened', null],
+      ['kenji', 'pr_opened', 'closed'],
+    ]);
+    expect(markdown).toContain(`: [PR #57](https://github.com/${repo}/pull/57) opened`);
+    expect(markdown).toContain(`: PR closed, [PR #58](https://github.com/${repo}/pull/58)`);
+    // The timeline keeps the close, since it happened.
+    expect(page.view.timeline.map((entry) => entry.kind).slice(-2)).toEqual(['pr_closed', 'pr_closed']);
+
+    const socket = await liveSocket(`/${repo}/issues/${number}/live.ndjson?since=${String(page.view.last)}`);
+    await room().claimPrEnded({ claimId: p.id, pr: prRef(57), merged: true });
+    await socket.event(`PR ${repo}#57 merged`);
+    socket.socket.close(1000);
+    const live = socket.events.reduce((view, event) => applyEvent(view, event), page.view);
+
+    for (const view of [live, (await load()).view]) {
+      expect(lanesInPlay(view).map((lane) => lane.prOutcome)).toEqual(['merged', 'closed']);
+      expect(view.openPrs).toEqual([]);
+    }
+  });
+
   test('a paused claim that submits goes to review and keeps its slot, live and loaded', async () => {
     const p = await claim(priya);
     at(start + 30 * MINUTE);
