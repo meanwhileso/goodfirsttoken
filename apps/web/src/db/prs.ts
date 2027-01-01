@@ -212,6 +212,35 @@ export async function listReopenedClaimPrs(
   }));
 }
 
+/**
+ * The own PRs, in any state, of the claims on `issue`, like
+ * `owner/name#12`, each as it was recorded, whose project and number are
+ * among `found`. A claim's PR is in its project's code repo, so the two
+ * name one PR, whatever that repo was called when the PR was recorded.
+ */
+export async function listRecordedClaimPrs(
+  db: D1Database,
+  found: readonly { project: string; number: number }[],
+  issue: string,
+): Promise<{ project: string; pr: PrRef }[]> {
+  if (found.length === 0) return [];
+  const { repo, number } = splitIssue(issue);
+  const among = found.map((pr) => ({ project: mustParse(repoName, pr.project, 'project'), number: pr.number }));
+  const { results } = await db
+    .prepare(
+      `SELECT c.project, p.repo, p.number, p.url FROM claims c JOIN prs p ON p.claim_id = c.id
+       JOIN json_each(?1) j ON c.project = json_extract(j.value, '$.project') AND p.number = json_extract(j.value, '$.number')
+       WHERE c.issue_repo = ?2 AND c.issue_number = ?3
+       ORDER BY p.claim_id`,
+    )
+    .bind(JSON.stringify(among), repo, number)
+    .all<{ project: string; repo: string; number: number; url: string }>();
+  return results.map((row) => ({
+    project: mustParse(repoName, row.project, 'project'),
+    pr: mustParse(prRefSchema, prFromColumns(row.repo, row.number, row.url), 'pr'),
+  }));
+}
+
 /** What one read of a claim's open PR's reviews and conversation covered. */
 export interface ReviewsRead {
   claimId: string;

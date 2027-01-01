@@ -3386,9 +3386,16 @@ and count the hour's reads in one place. The rules are in
   use, gives the open PRs it found linked to `reopenClaimPrs` before it
   tells the room of a change. `listReopenedClaimPrs` in `src/db/prs.ts`
   finds, in one query, the claims on the issue whose own PR is among them
-  and recorded closed, by the repo name the PR was recorded with. Each goes
+  and recorded closed, by the name `asRecorded` gave each, below. Each goes
   to `reopenClaimPr` in `src/sync/reopen.ts`, which the PR job uses too,
   under The PR job below. An issue with no linked PR costs no query.
+- **A claim's PR after a rename.** GitHub gives a PR under its repo's name
+  now, and `prs` keeps the name it was recorded with. So `readCopy` first
+  passes the links to `asRecorded`, which gives each claim's own PR on the
+  issue back as `prs` has it. `listRecordedClaimPrs` finds those by the
+  claim's project and the PR's number. `RepoNames` leads from either name
+  of a repo to the one the project keeps. The number alone isn't enough,
+  since a separate issue repo can have a PR with the same one.
 - **Which PRs count** is under Linked PRs in
   [how-it-works.md](how-it-works.md#tagged-issues), and why is in
   [spec §6](specs/v1.md#6-issues-and-claims). GitHub gives a PR's base

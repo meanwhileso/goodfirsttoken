@@ -1259,11 +1259,9 @@ when someone undoes a stale bot's close. A merged PR can't.
 - The donor was told of the close at most once, and isn't told of it
   again. How the PR ends next is told once, under
   [The donor's tools](#the-donors-tools).
-- The limits: a PR that opens again more than 14 days after it closed is
+- The limit: a PR that opens again more than 14 days after it closed is
   found only by a read of its issue, while the issue is open and tagged in
-  a project asking for help. And a claim's PR is known by the repo name it
-  was recorded with. A read of an issue gives a PR under its repo's name
-  now, so after the repo is renamed, that read doesn't find the claim's PR.
+  a project asking for help.
 
 **Triggers.** After each run of the PR job, Good First Token calls the
 trigger of each wake that has one and has follow-ups it wasn't called
@@ -2432,6 +2430,10 @@ a renamed or moved repo still counts, under Delisting below.
   job's to close in the claim's own issue's room, so the sync leaves that to
   it there. In the room of any other issue the PR mentions, the sync closes
   it as it does any PR.
+- A claim's own PR keeps the repo name it was recorded with. After its repo
+  is renamed, GitHub gives the PR under the new name. On the claim's own
+  issue, the sync knows it by the claim's project and the PR's number, and
+  keeps the recorded name, so it never counts as a second PR.
 - When the room doesn't take a change, the copy keeps the PR the room has,
   and the next pass tries again.
 - When a copy with a linked PR is dropped, the room forgets the PR, unless

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   addPr,
   addToDoNotList,
+  changeSettings,
   getIssue,
   getPr,
   holdProject,
@@ -12,11 +13,12 @@ import {
   listRereadsDue,
   listWaitingIssues,
   releaseProject,
+  saveIssues,
   setDelisted,
   setProjectStatus,
 } from '../../src/db';
 import { issueRoom, type IssueRoom } from '../../src/rooms/issue-room';
-import { syncTaggedIssues } from '../../src/sync/issues';
+import { rereadIssue, syncTaggedIssues } from '../../src/sync/issues';
 import { followPrs } from '../../src/sync/prs';
 import { ALLOWANCES } from '../../src/sync/allowances';
 import { startGitHub } from '../auth/helpers';
@@ -650,6 +652,114 @@ describe('a PR closed without merging', () => {
 
     expect(github.calls.map((call) => call.operation)).toEqual(['GET /rate_limit', 'query repository']);
     expect(await getIssue(db, APP, ref(issue))).toMatchObject({ linkedPr: pr });
+  });
+});
+
+describe("a claim's PR after its repo is renamed", () => {
+  const RENAMED = 'sample-owner/sample-app-renamed';
+  const pass = () => syncTaggedIssues(jobDeps(github));
+
+  test.each([
+    ['a pass that first reads the issue after the rename', false, pass],
+    ['a pass that read the issue before the rename too', true, pass],
+    ["the PR job's read of the issue again", true, (issue: number) => rereadIssue(jobDeps(github), ref(issue))],
+  ])("%s knows the PR as the claim's own", async (_, readBefore, read) => {
+    const { issue, claim, pr } = await claimWithPr();
+    if (readBefore) await pass();
+    github.renameRepo(APP, RENAMED);
+    later();
+
+    await read(issue);
+
+    const posted = await room(issue).postUpdate({ claimId: claim.id, githubId: priya.githubId, text: 'Tests pass.' });
+    expect(posted).toMatchObject({ ok: true, prOnIssue: null });
+    expect((await room(issue).snapshot()).prs).toEqual([pr]);
+    if (readBefore) expect((await getIssue(db, APP, ref(issue)))?.linkedPr).toEqual(pr);
+
+    github.mergePullRequest(RENAMED, pr.number, BY);
+    later();
+    await follow();
+
+    expect(await getPr(db, claim.id)).toMatchObject({ state: 'merged' });
+    expect((await room(issue).snapshot()).prs).toEqual([]);
+  });
+
+  test('a pass finds the PR open again after it closed', async () => {
+    const { issue, claim, pr } = await claimWithPr();
+    github.closePullRequest(APP, pr.number, BY);
+    later();
+    await follow();
+    github.renameRepo(APP, RENAMED);
+    github.reopenPullRequest(RENAMED, pr.number, BY);
+    later();
+
+    await pass();
+
+    expect(await getPr(db, claim.id)).toMatchObject({ state: 'open', closedAt: null });
+    expect((await room(issue).snapshot()).prs).toEqual([pr]);
+  });
+
+  test('a pass clears the second PR an earlier pass gave the room under the new name', async () => {
+    const { issue, pr } = await claimWithPr();
+    await pass();
+    github.renameRepo(APP, RENAMED);
+    const twin = { repo: RENAMED, number: pr.number, url: `${github.webUrl}/${RENAMED}/pull/${String(pr.number)}` };
+    await room(issue).prOpened(twin);
+    const copy = await getIssue(db, APP, ref(issue));
+    if (copy === null) throw new Error('the pass kept no copy');
+    await saveIssues(db, [{ ...copy, linkedPr: twin }]);
+    later();
+
+    await pass();
+
+    expect((await room(issue).snapshot()).prs).toEqual([pr]);
+    expect((await getIssue(db, APP, ref(issue)))?.linkedPr).toEqual(pr);
+  });
+
+  test("another project that keeps its issues in the repo knows the PR as the claim's own too", async () => {
+    const tools = 'sample-owner/sample-tools';
+    await registeredProject({ tags: ['help wanted'], issueRepo: APP }, tools);
+    const { issue, pr } = await claimWithPr();
+    github.renameRepo(APP, RENAMED);
+    later();
+
+    await pass();
+
+    expect((await room(issue).snapshot()).prs).toEqual([pr]);
+    expect((await getIssue(db, tools, ref(issue)))?.linkedPr).toEqual(pr);
+  });
+
+  test("another person's PR in a separate issue repo, with the number of the claim's PR, stays another PR", async () => {
+    const issueRepo = 'sample-owner/sample-app-issues';
+    github.createRepo(issueRepo, { admins: [BY] });
+    madeBefore(github, t0);
+    freshNumbers(github, issueRepo);
+    await changeSettings(db, APP, { issueRepo }, maintainer.githubId, Date.now());
+    const issue = github.openIssue(issueRepo, { title: 'Keep the hash in rewrites', labels: ['help wanted'], by: BY });
+    const issueRef = `${issueRepo}#${String(issue)}`;
+    const body = `Closes ${issueRef}`;
+    const number = github.openPullRequest(issueRepo, { title: 'Another fix', body, by: BY });
+    const code = github.state.repos[APP];
+    if (!code) throw new Error(`the fake has no repo ${APP}`);
+    code.nextNumber = number;
+    expect(github.openPullRequest(APP, { title: 'Keep the hash', body, by: 'priya' })).toBe(number);
+    const pr = { repo: APP, number, url: `${github.webUrl}/${APP}/pull/${String(number)}` };
+    const held = issueRoom(env.ISSUE_ROOM, issueRef);
+    const mine = { githubId: priya.githubId, login: priya.login, agent: 'claude-code', ownProject: false };
+    const claimed = await held.claim({ ...mine, issue: issueRef, project: APP, startCommit: sha, slots: 3 });
+    if (!claimed.ok) throw new Error(claimed.refusal.message);
+    const own = { claimId: claimed.claim.id, githubId: priya.githubId };
+    await held.submit(own);
+    await held.openPr({ ...own, pr });
+    await addPr(db, { claimId: own.claimId, pr, openedAt: Date.now() });
+    github.renameRepo(APP, RENAMED);
+    github.closePullRequest(RENAMED, number, BY);
+    later();
+
+    await pass();
+
+    expect((await getIssue(db, APP, issueRef))?.linkedPr).toMatchObject({ repo: issueRepo, number });
+    expect((await held.snapshot()).prs.map((open) => open.repo).sort()).toEqual([APP, issueRepo]);
   });
 });
 

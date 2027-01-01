@@ -19,6 +19,7 @@ import {
   setReviewsRead,
   supersedeFollowUps,
   listEndedToOffer,
+  listRecordedClaimPrs,
   listReopenedClaimPrs,
   markEndedOffered,
   setPrState,
@@ -175,6 +176,20 @@ describe('PRs', () => {
     expect(own).toEqual([{ claimId: 'c_1', pr: prRef(57) }]);
     expect(other).toEqual([]);
     expect(await listReopenedClaimPrs(db, [prRef(57)], `${repo}#17`)).toEqual([]);
+  });
+
+  test("a claim's own PR is found by its project and number, as recorded, for its own issue alone", async () => {
+    // Recorded under the name the project's repo had then.
+    const pr = { ...prRef(59), repo: 'sample-owner/sample-app-before' };
+    await saveClaim(db, { ...openedClaim('c_3', 59), pr }, 1);
+    await addPr(db, { claimId: 'c_3', pr, openedAt: t0 });
+    await setPrState(db, 'c_3', 'closed', t0 + DAY);
+    const found = { project: repo.toUpperCase(), number: 59 };
+
+    expect(await listRecordedClaimPrs(db, [found, { project: repo, number: 60 }], `${repo}#19`)).toEqual([{ project: repo, pr }]);
+    expect(await listRecordedClaimPrs(db, [found], `${repo}#18`)).toEqual([]);
+    expect(await listRecordedClaimPrs(db, [{ project: 'sample-owner/sample-tools', number: 59 }], `${repo}#19`)).toEqual([]);
+    expect(await listRecordedClaimPrs(db, [], `${repo}#19`)).toEqual([]);
   });
 
   test('a claim with no PR has no state to set', async () => {
