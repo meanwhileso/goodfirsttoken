@@ -73,6 +73,29 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
 
+  accessibility:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - name: Check the seeded pages with axe
+        run: |
+          pnpm dev > "$RUNNER_TEMP/dev.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --silent --fail --retry-connrefused --retry 120 --retry-delay 1 \
+            http://localhost:5173/healthz || { cat "$RUNNER_TEMP/dev.log"; exit 1; }
+          pnpm seed
+          pnpm test:accessibility
+
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 15

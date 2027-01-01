@@ -14,6 +14,7 @@
     "dev": "pnpm --parallel --filter @goodfirsttoken/github-fake --filter @goodfirsttoken/anthropic-fake --filter @goodfirsttoken/web dev",
     "seed": "pnpm --filter @goodfirsttoken/github-fake --filter @goodfirsttoken/anthropic-fake seed && node apps/web/scripts/seed-local.mjs",
     "test": "node --test \"scripts/**/*.test.mjs\" \"apps/web/scripts/*.test.mjs\" && pnpm -r test",
+    "test:accessibility": "node scripts/accessibility.mjs",
     "test:e2e": "pnpm --filter @goodfirsttoken/web test:e2e",
     "lint": "node scripts/check-migrations.mjs apps/web/migrations=15 && eslint .",
     "typecheck": "pnpm -r typecheck",
@@ -28,6 +29,7 @@
     "video:render": "node video/capture.mjs render"
   },
   "devDependencies": {
+    "@axe-core/cli": "4.14.1",
     "@eslint/js": "^10.0.1",
     "eslint": "^10.11.0",
     "eslint-plugin-react-hooks": "^7.1.1",

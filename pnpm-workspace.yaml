@@ -7,6 +7,10 @@ onlyBuiltDependencies:
   - esbuild
   - workerd
 
+# axe uses the ChromeDriver on PATH. Skip the npm package's download.
+ignoredBuiltDependencies:
+  - chromedriver
+
 # The Workers test pool, @cloudflare/vitest-pool-workers 0.22.0, pins zod
 # 4.4.3 and miniflare 5.20260815.0-alpha. That miniflare pins sharp 0.35.2
 # and undici 7.29.0. The pool's latest release, 0.23.0, pins the same

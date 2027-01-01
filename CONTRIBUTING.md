@@ -36,6 +36,17 @@ No accounts are needed for any of it. With `pnpm dev` running, sign in at
 http://localhost:5173/sign-in as any sample person. How the pieces fit is in
 [docs/architecture.md](docs/architecture.md).
 
+### Check the seeded pages for accessibility
+
+Install Chrome and put a matching `chromedriver` on your `PATH`.
+Run `pnpm dev`. Once the site starts, run `pnpm seed` in another terminal,
+then `pnpm test:accessibility`.
+
+The pull request check runs the same commands. It reports what axe finds
+on the homepage, `/sample-owner/sample-app` and `/maintainers`. Only
+serious and critical violations fail the check. Merging a pull request
+doesn't require this check to pass.
+
 ## Making a change
 
 - For a small fix, open a pull request.
