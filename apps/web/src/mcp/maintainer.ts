@@ -34,6 +34,7 @@ import {
   getWaitingRemoval,
   lastRemovalBy,
   listIssues,
+  projectsWithRepoId,
   reopenRegistration,
   setProjectStatusFrom,
   statusHistory,
@@ -48,6 +49,7 @@ import {
   OUR_LABEL,
   readDocs,
   readLabels,
+  readRepo,
   repoFacts,
   whyNotEligible,
   whyNotIssueRepo,
@@ -75,6 +77,23 @@ function noProject(repo: string): Refusal {
 /** The caller's GitHub token. requirePermission has checked there is one. */
 async function tokenOf(caller: Caller): Promise<string> {
   return (await caller.gitHubToken()) ?? '';
+}
+
+/**
+ * The project that keeps the repo the caller's check read: the one under
+ * `name`, or after a rename the one that keeps GitHub's ID for the repo
+ * under an older name. A project whose older name no longer leads to the
+ * repo on GitHub is passed over, since no call could manage it.
+ */
+async function projectOf(caller: Caller, name: string, found: ManagedRepo): Promise<ProjectRecord | null> {
+  const named = await getProject(env.DB, name);
+  if (named !== null) return named;
+  const token = await tokenOf(caller);
+  for (const keptAs of await projectsWithRepoId(env.DB, found.id)) {
+    const now = await readRepo(token, keptAs);
+    if (now?.id === found.id) return getProject(env.DB, keptAs);
+  }
+  return null;
 }
 
 function picksOurTag(tags: readonly string[] | undefined): boolean {
@@ -161,10 +180,13 @@ function registeredAlready(project: ProjectRecord): boolean {
   return project.source === 'registered' && project.status !== 'rejected';
 }
 
-function alreadyRegistered(project: ProjectRecord): RegistrationRefusal {
+function alreadyRegistered(project: ProjectRecord, repo: string): RegistrationRefusal {
+  const renamed = project.repo.toLowerCase() !== repo.toLowerCase();
   return {
     code: 'already_registered',
-    message: `${project.repo} is already registered, and is ${project.status}. See it with project_status, and change its settings with update_project.`,
+    message: renamed
+      ? `${repo} is already registered as ${project.repo}, the name it was added with, and is ${project.status}. See it with project_status, and change its settings with update_project, under that name.`
+      : `${project.repo} is already registered, and is ${project.status}. See it with project_status, and change its settings with update_project.`,
     project,
   };
 }
@@ -199,8 +221,8 @@ export async function registerProjectAs(
   if (problem !== null) return { code: 'repo_not_eligible', message: problem };
   const repo = facts.fullName;
 
-  const existing = await getProject(env.DB, repo);
-  if (existing !== null && registeredAlready(existing)) return alreadyRegistered(existing);
+  const existing = await projectOf(caller, repo, found);
+  if (existing !== null && registeredAlready(existing)) return alreadyRegistered(existing, repo);
 
   if (input.settings === undefined) {
     const [labels, docs, requests] = await Promise.all([
@@ -229,9 +251,11 @@ export async function registerProjectAs(
   const created = await labelsFor(token, place.issueRepo ?? repo, settings.tags, 'register_project');
   if (!Array.isArray(created)) return created;
 
+  // A project keeps the name it was added with, even when GitHub renamed its repo.
+  const name = existing?.repo ?? repo;
   for (let attempt = 0; attempt < REGISTER_ATTEMPTS; attempt++) {
-    const current = attempt === 0 ? existing : await getProject(env.DB, repo);
-    if (current !== null && registeredAlready(current)) return alreadyRegistered(current);
+    const current = attempt === 0 ? existing : await getProject(env.DB, name);
+    if (current !== null && registeredAlready(current)) return alreadyRegistered(current, repo);
     if (current === null) {
       const project = await createProject(
         env.DB,

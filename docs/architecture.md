@@ -417,7 +417,9 @@ The rules are under [Repo IDs](how-it-works.md#repo-ids) in how-it-works.md.
 - **One project per ID.** The admin's listing looks up the project that
   keeps GitHub's ID for the repo, `projectWithRepoId`, and lists that
   project again under its own name, or refuses another name, so a renamed
-  repo is never listed twice.
+  repo is never listed twice. `register_project` looks it up the same way
+  when no project has the name, and uses it while GitHub still sends the
+  project's name on to the repo.
 - **Written with the settings.** `createProject`, `takeOverListing`,
   `reopenRegistration`, `relistFromPolicy`, and `changeSettings` take the
   IDs their caller read. A save that keeps the issues in the same repo
