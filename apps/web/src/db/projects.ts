@@ -1194,6 +1194,19 @@ export async function fillRepoId(db: D1Database, stored: StoredRepoId, id: numbe
 }
 
 /**
+ * The names of every project whose code repo has GitHub's ID `id`, whatever
+ * its status, the one added first first. There is more than one when the
+ * repo was registered again after another repo took its project's name.
+ */
+export async function projectsWithRepoId(db: D1Database, id: number): Promise<string[]> {
+  const { results } = await db
+    .prepare('SELECT repo FROM projects WHERE repo_id = ? ORDER BY added_at, repo')
+    .bind(mustParse(githubRepoId, id, 'id'))
+    .all<{ repo: string }>();
+  return results.map((row) => row.repo);
+}
+
+/**
  * The name of the project whose code repo has GitHub's ID `id`, whatever
  * its status, or null when no project stored that ID. A repo GitHub renamed
  * keeps its ID, so the project can be under the repo's old name.

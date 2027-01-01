@@ -506,9 +506,13 @@ that is another one.
 - A listing of a repo whose ID a project keeps under another name, as
   after GitHub renamed it, lists that project again when the admin names
   it as the project does, and is refused under any other name, with
-  `repo_not_eligible` and the name it is listed as. So a renamed repo
-  never becomes a second project, from `admin_add_project` or from
-  approving a policy change.
+  `repo_not_eligible` and the name it is listed as. `register_project`
+  finds that project by either name, and acts on it under the name it
+  keeps. So a renamed repo never becomes a second project, from
+  `register_project`, from `admin_add_project`, or from approving a policy
+  change. Once another repo takes the old name, no call reaches the old
+  project by it, so its maintainers can register the repo under its new
+  name.
 - A project kept before the IDs were has none. The first check or sync read
   of each of its repos fills the ID in, trusting the name this once, when
   GitHub made the repo no later than the project took the name: when the
@@ -1491,7 +1495,9 @@ rejection's reason with `project_status`.
 
 - A repo that is already a registered project, `pending`, `approved`, or
   `paused`, is refused with `already_registered`, proposal or not. Its
-  settings change with `update_project`.
+  settings change with `update_project`. When GitHub renamed the repo since,
+  the refusal gives the name the project keeps, under
+  [Repo IDs](#repo-ids).
 - A rejected registration can be registered again, with a proposal first
   or not. The maintainer's settings replace the project's, whole, as a new
   save in the settings history made by them, and it goes back to

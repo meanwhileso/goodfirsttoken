@@ -343,6 +343,72 @@ describe('a renamed project listed again', () => {
   });
 });
 
+describe('a renamed project registered again', () => {
+  test.each([
+    ['its new name', RENAMED],
+    ['the name it was added with', APP],
+  ])('by %s is refused with the name it is kept under, and makes no second project', async (_, repo) => {
+    const maintainer = await connectAgent(github, 'sample-maintainer');
+    await registered(maintainer);
+    github.renameRepo(APP, RENAMED);
+
+    const proposal = await call(maintainer, 'register_project', { repo });
+    const saved = await call(maintainer, 'register_project', { repo, settings: { tags: ['bug'] } });
+
+    const refused = `Refused (already_registered): ${RENAMED} is already registered as ${APP}, the name it was added with, and is approved. See it with project_status, and change its settings with update_project, under that name.`;
+    expect(textOf(proposal)).toBe(refused);
+    expect(textOf(saved)).toBe(refused);
+    expect(await getProject(env.DB, RENAMED)).toBeNull();
+    expect(await getProject(env.DB, APP)).toMatchObject({ status: 'approved', settings: { tags: ['help wanted'] } });
+  });
+
+  test('after a rejection goes back to pending under the name it was added with', async () => {
+    const maintainer = await connectAgent(github, 'sample-maintainer');
+    await registered(maintainer, APP, { tags: ['help wanted'] }, 'rejected');
+    github.renameRepo(APP, RENAMED);
+
+    const proposal = await call(maintainer, 'register_project', { repo: RENAMED });
+    const saved = await call(maintainer, 'register_project', { repo: RENAMED, settings: { tags: ['bug'] } });
+
+    expect(proposal.structuredContent).toMatchObject({ saved: false, replaces: 'rejected' });
+    expect(saved.structuredContent).toMatchObject({ repo: APP, saved: true, status: 'pending' });
+    expect(await getProject(env.DB, APP)).toMatchObject({ status: 'pending', settings: { tags: ['bug'] } });
+    expect(await getProject(env.DB, RENAMED)).toBeNull();
+  });
+
+  test('takes over the listing an admin made from its policy, under the name it was listed with', async () => {
+    const admin = await connectAgent(github, ADMIN.login);
+    await call(admin, 'admin_add_project', { repo: BUNDLER, policy: POLICY, settings: { tags: ['help wanted'] } });
+    const renamed = `${BUNDLER}-next`;
+    github.renameRepo(BUNDLER, renamed);
+    const maintainer = await connectAgent(github, 'sample-maintainer');
+
+    const proposal = await call(maintainer, 'register_project', { repo: renamed });
+    const saved = await call(maintainer, 'register_project', { repo: renamed, settings: { tags: ['bug'] } });
+
+    expect(proposal.structuredContent).toMatchObject({ saved: false, replaces: 'listing' });
+    expect(saved.structuredContent).toMatchObject({ repo: BUNDLER, saved: true, status: 'approved' });
+    expect(await getProject(env.DB, BUNDLER)).toMatchObject({ source: 'registered', policy: null, addedBy: MAINTAINER_ID });
+    expect(await getProject(env.DB, renamed)).toBeNull();
+  });
+
+  test('is a new project under its new name once another repo took the name it was added with, and stays that project after the next rename', async () => {
+    const maintainer = await connectAgent(github, 'sample-maintainer');
+    await registered(maintainer);
+    replace(APP, 'renamed');
+
+    const saved = await call(maintainer, 'register_project', { repo: RENAMED, settings: { tags: ['help wanted'] } });
+
+    const third = `${APP}-third`;
+    github.renameRepo(RENAMED, third);
+    const again = await call(maintainer, 'register_project', { repo: third, settings: { tags: ['help wanted'] } });
+
+    expect(saved.structuredContent).toMatchObject({ repo: RENAMED, saved: true, status: 'pending' });
+    expect(textOf(again)).toContain(`Refused (already_registered): ${third} is already registered as ${RENAMED},`);
+    expect(await getProject(env.DB, third)).toBeNull();
+  });
+});
+
 describe('a project stored before IDs were kept', () => {
   /** A project as it was stored before this change: with no IDs, added at `addedAt`. */
   async function storedWithoutIds(repo: string, settings: ProjectSettingsInput, addedAt = Date.now()): Promise<void> {
