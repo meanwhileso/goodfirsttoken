@@ -20,6 +20,7 @@ import {
   listIssues,
   listProjectsToCheck,
   listProjectsToSync,
+  listRecordedClaimPrs,
   listReopenedClaimPrs,
   releaseProject,
   saveIssues,
@@ -268,6 +269,13 @@ async function pauseForGitHub(db: D1Database, project: ProjectRecord, reason: st
   }
 }
 
+/**
+ * The names a PR in one of the project's repos can have, in lower case: the
+ * name the project keeps for the repo, and the one GitHub gives it now.
+ * They differ after a rename. Each leads to the name the project keeps.
+ */
+type RepoNames = ReadonlyMap<string, string>;
+
 /** The code repo, then the issue repo when the project keeps its issues in another one. */
 function reposOf(project: ProjectRecord): string[] {
   const issueRepo = project.settings.issueRepo ?? project.repo;
@@ -281,16 +289,15 @@ function reposOf(project: ProjectRecord): string[] {
  * isn't the one the project keeps for it, delists the project, and pauses
  * it when it is approved. Both public and open take the mark off. A
  * project kept before IDs were has each ID filled in here, once, as
- * src/projects/repo-id.ts says. The names GitHub gives the repos now and
- * the code repo's main language and description, or why the project is
- * delisted.
+ * src/projects/repo-id.ts says. The repos' names and the code repo's main
+ * language and description, or why the project is delisted.
  */
 async function readRepos(
   deps: SyncDeps,
   project: ProjectRecord,
-): Promise<{ names: string[]; language: string | null; description: string | null } | { unlisted: string }> {
+): Promise<{ names: RepoNames; language: string | null; description: string | null } | { unlisted: string }> {
   const { db, github, now } = deps;
-  const names: string[] = [];
+  const names = new Map<string, string>();
   let language: string | null = null;
   let description: string | null = null;
   for (const repo of reposOf(project)) {
@@ -303,7 +310,8 @@ async function readRepos(
       await pauseForGitHub(db, project, found.unlisted, now());
       return found;
     }
-    names.push(found.name);
+    // The code repo comes first, and keeps a name when both are one repo.
+    for (const name of [repo, found.name]) if (!names.has(lower(name))) names.set(lower(name), repo);
     if (repo === project.repo) ({ language, description } = found);
   }
   await setDelisted(db, project.repo, null, now());
@@ -481,6 +489,26 @@ function countLinks(run: SyncRun | undefined, links: readonly Link[], elsewhere:
 }
 
 /**
+ * The links, with each claim's own PR on the issue as the claim recorded
+ * it. GitHub gives a PR under its repo's name now, and a claim keeps the
+ * name from when its PR was recorded, so after a rename one PR has two
+ * names. The project and the number tell it's the claim's. The number alone
+ * doesn't, since an issue repo can have another PR with that number.
+ */
+async function asRecorded(db: D1Database, issue: string, links: readonly Link[], names: RepoNames): Promise<Link[]> {
+  const projectOf = (pr: PrRef) => names.get(lower(pr.repo)) ?? pr.repo;
+  const recorded = await listRecordedClaimPrs(
+    db,
+    links.map(({ pr }) => ({ project: projectOf(pr), number: pr.number })),
+    issue,
+  );
+  return links.map((link) => {
+    const own = recorded.find(({ project, pr }) => samePr({ ...pr, repo: project }, { ...link.pr, repo: projectOf(link.pr) }));
+    return own === undefined ? link : { ...link, pr: own.pr };
+  });
+}
+
+/**
  * Tells the issue's room that the linked PR it keeps changed from `before`
  * to `after`, the new one first, so the room never goes without an open PR
  * the sync knows. A claim's PR that is still open is the PR job's to close
@@ -534,8 +562,8 @@ async function dropMissing(deps: SyncDeps, project: string, missing: readonly Ta
 
 /**
  * The project's copy of a tagged issue the pass read, with the open PRs
- * `closes` names and its timeline's mentions, of those aimed at the
- * project, as `ours` says. The linked PR the copy kept stays while it is
+ * `closes` names and its timeline's mentions, of those in a repo of the
+ * project, as `names` says. The linked PR the copy kept stays while it is
  * still open and linked, and the room hears of a change first. Null when
  * GitHub no longer has the issue.
  */
@@ -545,7 +573,7 @@ async function readCopy(
   issue: Listed,
   closes: readonly PrRef[],
   before: TaggedIssue | undefined,
-  ours: (pr: PrRef) => boolean,
+  names: RepoNames,
   run?: SyncRun,
 ): Promise<TaggedIssue | null> {
   const issueRepo = project.settings.issueRepo ?? project.repo;
@@ -554,7 +582,8 @@ async function readCopy(
   const ref = `${issueRepo}#${String(issue.number)}`;
   const kept = before?.linkedPr ?? null;
   const all = linksOf(closes, mentions);
-  const links = all.filter((link) => ours(link.pr));
+  const ours = all.filter((link) => names.has(lower(link.pr.repo)));
+  const links = await asRecorded(deps.db, ref, ours, names);
   countLinks(run, links, all.length - links.length);
   const found = chooseLink(kept, links);
   await reopenClaimPrs(
@@ -588,16 +617,13 @@ async function readCopy(
 export async function syncProject(deps: SyncDeps, project: ProjectRecord, run?: SyncRun): Promise<ProjectSync> {
   const { db, github, now } = deps;
   const issueRepo = project.settings.issueRepo ?? project.repo;
-  // A PR links an issue only when it is aimed at the project: opened in its
-  // code repo or its issue repo, from a branch there or a fork. Each is
-  // known by the name the project keeps and the name GitHub gives it now,
-  // which differ after a rename, and GitHub gives each PR under the new one.
-  const projectRepos = new Set([lower(project.repo), lower(issueRepo)]);
-  const ours = (pr: PrRef) => projectRepos.has(lower(pr.repo));
   try {
+    // A PR links an issue only when it is aimed at the project: opened in its
+    // code repo or its issue repo, from a branch there or a fork. Each is
+    // known by the name the project keeps and the name GitHub gives it now,
+    // which differ after a rename, and GitHub gives each PR under the new one.
     const repos = await readRepos(deps, project);
     if ('unlisted' in repos) return { outcome: 'paused', reason: repos.unlisted };
-    for (const name of repos.names) projectRepos.add(lower(name));
     // The code repo's language ranks the project's issues for donors who
     // name languages among their interests.
     await setProjectLanguage(db, project.repo, repos.language);
@@ -624,7 +650,7 @@ export async function syncProject(deps: SyncDeps, project: ProjectRecord, run?: 
         for (const issue of batch) {
           const closes = closing.get(issue.number);
           if (closes === undefined) continue;
-          const copy = await readCopy(deps, project, issue, closes, cached.get(keyOf(issue.number)), ours, run);
+          const copy = await readCopy(deps, project, issue, closes, cached.get(keyOf(issue.number)), repos.names, run);
           if (copy !== null) saves.push(copy);
         }
       } finally {
@@ -720,7 +746,10 @@ async function rereadCopy(deps: SyncDeps, project: ProjectRecord, copy: TaggedIs
   // Include the current names GitHub gives after a rename, as syncProject
   // does, so an open PR under the new name stays linked. If either repo is
   // unlisted or replaced, leave the copy alone for the next pass.
-  const projectRepos = new Set([lower(project.repo), lower(issueRepo)]);
+  const names = new Map([
+    [lower(issueRepo), issueRepo],
+    [lower(project.repo), project.repo],
+  ]);
   const issueRepoNow = repoOfSource(data);
   if (issueRepoNow !== undefined && lower(issueRepoNow) !== lower(issueRepo)) {
     const current = await readRepo(deps.github, issueRepo);
@@ -731,16 +760,17 @@ async function rereadCopy(deps: SyncDeps, project: ProjectRecord, copy: TaggedIs
     ) {
       return;
     }
-    projectRepos.add(lower(current.name));
+    names.set(lower(current.name), issueRepo);
   }
   if (lower(issueRepo) !== lower(project.repo)) {
     const codeRepo = await readRepo(deps.github, project.repo);
     if ('unlisted' in codeRepo || !(await isProjectRepo(deps.db, project.repo, project.repo, codeRepo.identity))) {
       return;
     }
-    projectRepos.add(lower(codeRepo.name));
+    // Last, so the code repo keeps a name when both are one repo.
+    names.set(lower(codeRepo.name), project.repo);
   }
-  const read = await readCopy(deps, project, listed, closes, copy, (pr) => projectRepos.has(lower(pr.repo)));
+  const read = await readCopy(deps, project, listed, closes, copy, names);
   if (read !== null) await saveIssues(deps.db, [read]);
 }
 
