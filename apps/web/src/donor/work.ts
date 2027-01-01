@@ -92,7 +92,8 @@ export interface ClearedPr {
   commit: string;
   /** The claimant's GitHub ID. */
   githubId: number;
-  issue: string;
+  /** The line that closes the issue, as open_pr wrote it. */
+  closing: string;
   disclosure: Disclosure;
   /** The description the donor wrote, for a project that asks for one, or null. */
   description: string | null;
@@ -137,8 +138,7 @@ export function pullMismatch(
     return `${pull.url} is at ${pull.headSha}, and open_pr cleared ${cleared.commit}. Submit the branch again, and clear it with open_pr.`;
   }
   if (pull.authorId !== cleared.githubId) return `${pull.url} was opened by another GitHub account than the claim's.`;
-  const closing = closingLine(cleared.issue, cleared.codeRepo);
-  if (!holdsLines(pull.body, closing)) return `${pull.url}'s description lacks the line "${closing}". Add it with gh pr edit.`;
+  if (!holdsLines(pull.body, cleared.closing)) return `${pull.url}'s description lacks the line "${cleared.closing}". Add it with gh pr edit.`;
   const disclosure = cleared.disclosure.prBody;
   if (disclosure !== null && !holdsLines(pull.body, disclosure) && !holdsLines(pull.body, linkName(disclosure))) {
     return `${pull.url}'s description lacks the project's disclosure text, word for word. Add it with gh pr edit.`;
@@ -166,6 +166,18 @@ export function closingLine(issue: string, codeRepo: string): string {
   const hash = issue.lastIndexOf('#');
   const repo = issue.slice(0, hash);
   return repo.toLowerCase() === codeRepo.toLowerCase() ? `Closes ${issue.slice(hash)}` : `Closes ${issue}`;
+}
+
+/**
+ * The closing line `prBody` wrote in a cleared body. closingLine compares
+ * the issue's repo with the code repo's name, so once the code repo is
+ * renamed it can give another line than the body has. Then the body's own
+ * line counts, with the issue's number alone or its repo too.
+ */
+export function clearedClosingLine(body: string, issue: string, codeRepo: string): string {
+  const now = closingLine(issue, codeRepo);
+  const lines = body.split('\n');
+  return [now, `Closes ${issue.slice(issue.lastIndexOf('#'))}`, `Closes ${issue}`].find((line) => lines.includes(line)) ?? now;
 }
 
 /** The site every PR links back to. It is the public site's address, as the PR is public. */

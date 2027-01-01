@@ -3371,13 +3371,17 @@ the PR with the donor's token, and checks it against the clearance.
   with `donor_blocked`, a project GitHub shows no repo for with
   `project_not_open`, a link that isn't a PR on GitHub with
   `pr_mismatch`, and work that isn't cleared with `not_cleared`. A claim
-  whose PR is recorded answers with that PR when the link names it, and is
+  whose PR is recorded answers with that PR when the link names it, by the
+  code repo's name before or after a rename, and is
   refused with `pr_already_opened` when it names another.
 - The PR must be in the code repo, aimed at its default branch, open or
   merged, from the claim's branch in the repo its submit named, at the
-  cleared head, and opened by the claim's GitHub ID. A PR whose fork was
-  deleted is judged by its branch name, head, and author. Its body must
-  have the closing line as a line of its own, the disclosure text word for
+  cleared head, and opened by the claim's GitHub ID. When either repo was
+  renamed since, its name on GitHub now counts. A renamed fork whose old
+  name another repo took can't be followed, and its PR is refused. A PR
+  whose fork was deleted is judged by its branch name, head, and author.
+  Its body must have the closing line `open_pr` wrote as a line of its
+  own, whatever the code repo is named now, the disclosure text word for
   word when the project sets one, with the site's name as plain words or
   linked as `open_pr` writes it, and the description the donor wrote when
   the project asks for one, compared line by line with line breaks and
@@ -3395,7 +3399,9 @@ the PR with the donor's token, and checks it against the clearance.
   GitHub's form. Twice an hour, right after the PR job, it lists each
   cleared claim's PRs on GitHub by the claim's branch, with the read-only
   service token, and records the first that passes the checks above. A
-  blocked donor's PR isn't recorded. It looks while the claim waits for
+  blocked donor's PR isn't recorded. GitHub filters the list by the owner
+  of the repo the submit named, so the job can miss a PR whose fork has a
+  new owner. That one is left for `record_pr`. It looks while the claim waits for
   review, and for a day after its 7 days ran out, for a PR made in time. A
   PR made in time that no run found in that day is left for `record_pr`.
   A claim it recorded, or one released, is read no more.
@@ -3434,10 +3440,10 @@ GitHub. [/me](#your-queue-on-me) shows the same queue.
   the work shows no link and says to submit the branch again, since
   `record_pr` and the job would refuse that PR.
 - A PR on the issue from the claim's own branch, in the repo its submit
-  named, is the donor's own PR, opened and not recorded yet. It is
-  `prFromBranch`, and no other PR on the issue. The work then has no
-  `toOpen`, and the text tells the agent to call `record_pr` with that
-  PR's link.
+  named, by the name GitHub gives that repo now, is the donor's own PR,
+  opened and not recorded yet. It is `prFromBranch`, and no other PR on
+  the issue. The work then has no `toOpen`, and the text tells the agent
+  to call `record_pr` with that PR's link.
 - `toOpen` is null for work that isn't cleared, and for cleared work that
   can't open now: the donor is blocked, the project isn't open, the issue
   is closed or gone, or the branch moved. `openable` is false then, with
@@ -6814,11 +6820,16 @@ A deployment can serve them from a static host, on a hostname of its own.
   and compares the fix with the last submit's head. GitHub can redirect
   a read after a repo changes its name. A submit with `files` reads
   nothing. `open_pr` reads the code repo, the issue and its linked PRs,
-  and the branch's head. `record_pr` reads the code repo and the PR.
+  and the branch's head. `record_pr` reads the code repo and the PR, and
+  the repo its submit named when the PR's head repo has another name. For
+  a PR already recorded, it reads only when the link names its repo
+  differently.
   `my_work` reads the issue and linked PRs of each claim whose work waits
-  in the review queue, and for cleared work, the branch's head and the
-  branch each linked PR comes from. Resuming a claim with `claim_issue`
-  reads the code repo, for whether the donor can push to it.
+  in the review queue, and for cleared work, the branch's head, the
+  branch each linked PR comes from, and the repo its submit named when a
+  PR from the claim's branch has a head repo with another name. Resuming a
+  claim with `claim_issue` reads the code repo, for whether the donor can
+  push to it.
 - `/me`'s review queue and its Open PR make the calls `my_work` and
   `open_pr` make, with the token from the person's own sign-in on the site.
 - The admin queue reads the repo and its owner's account for each

@@ -238,6 +238,23 @@ export class BranchReader {
   }
 }
 
+/**
+ * The name GitHub gives now to a repo saved by name, to compare with
+ * `other`. GitHub is read only when the two names differ, as after a
+ * rename. It sends the old name on to the renamed repo, until another repo
+ * takes that name. The saved name stands when GitHub refuses the read.
+ */
+export async function savedRepoNow(reader: GitHubReader, saved: string, other: string | null): Promise<string> {
+  if (other === null || other.toLowerCase() === saved.toLowerCase()) return saved;
+  try {
+    const { data } = await reader.read<{ full_name?: unknown }>(`/repos/${saved}`);
+    return typeof data.full_name === 'string' ? data.full_name : saved;
+  } catch (error) {
+    if (error instanceof GitHubError && error.status !== 401 && error.status < 500 && !error.rateLimited) return saved;
+    throw error;
+  }
+}
+
 /** The web page of a branch, and of its change from a commit. */
 export function branchUrls(repo: string, branch: string, from: string): { branch: string; diff: string } {
   const web = gitHubUrls().web;
