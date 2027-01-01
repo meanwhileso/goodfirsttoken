@@ -2,6 +2,7 @@ import { defaultDisclosure } from '@goodfirsttoken/core';
 import { describe, expect, test } from 'vitest';
 import {
   branchFor,
+  clearedClosingLine,
   closingLine,
   isWorkflowPath,
   prBody,
@@ -88,6 +89,14 @@ describe('the branch and the PR', () => {
     );
   });
 
+  test('the closing line of a cleared body holds after the code repo is renamed, and a copy of it in the summary changes nothing', () => {
+    const issue = 'sample-owner/sample-app#12';
+    const renamed = 'sample-owner/sample-app-next';
+    expect(clearedClosingLine('Keeps the slash.\n\nCloses #12\n\nBye.', issue, renamed)).toBe('Closes #12');
+    expect(clearedClosingLine(`Keeps the slash.\n\nCloses ${issue}\n\nBye.`, issue, 'sample-owner/sample-app')).toBe(`Closes ${issue}`);
+    expect(clearedClosingLine(`Closes ${issue}\n\nCloses #12\n\nBye.`, issue, 'sample-owner/sample-app')).toBe('Closes #12');
+  });
+
   test("the PR's description carries the project's disclosure word for word, and a description the donor wrote takes the agent's place", () => {
     const base = {
       summary: 'Keeps the slash.',
@@ -167,7 +176,6 @@ const SITE = 'https://goodfirsttoken.org';
 const LINK_BACK = `Opened through [Good First Token](${SITE}).`;
 
 describe('whether a PR is the one a clearance allows', () => {
-  const issue = 'sample-owner/sample-app#12';
   const disclosure = { trailer: 'Assisted-by', prBody: 'Written with an agent.\nReviewed by a person.' };
   const cleared = {
     codeRepo: 'sample-owner/sample-app',
@@ -176,7 +184,7 @@ describe('whether a PR is the one a clearance allows', () => {
     branch: 'goodfirsttoken/issue-12-c_1',
     commit: 'a'.repeat(40),
     githubId: 1001,
-    issue,
+    closing: 'Closes #12',
     disclosure,
     description: null,
   };

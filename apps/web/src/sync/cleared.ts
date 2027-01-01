@@ -9,7 +9,7 @@ import {
   markClearedChecked,
 } from '../db';
 import { pullMismatch } from '../donor/work';
-import { pullFacts } from '../donor/branches';
+import { pullFacts, savedRepoNow } from '../donor/branches';
 import { GitHubError } from '../github';
 import { clearedPrOf, recordPull } from '../mcp/submit';
 import { SyncStopped, type ServiceGitHub, type StopReason } from './github';
@@ -87,9 +87,10 @@ export async function recordClearedPrs(deps: ClearedJobDeps): Promise<ClearedRun
       for (const item of listed) {
         const pull = pullFacts(item);
         if (pull?.baseDefault == null) continue;
+        const repo = await savedRepoNow(deps.github, submission.repo, pull.headRepo);
         // Each PR listed is in the code repo, by the name GitHub gives it
         // now, since the list follows a rename.
-        const cleared = clearedPrOf(claim, project, submission, submission.clearance, pull.baseRepo, pull.baseDefault);
+        const cleared = clearedPrOf(claim, project, { ...submission, repo }, submission.clearance, pull.baseRepo, pull.baseDefault);
         if (pullMismatch(pull, cleared) !== null) continue;
         try {
           const recorded = await recordPull(claim, pull);

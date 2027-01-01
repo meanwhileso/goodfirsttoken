@@ -557,7 +557,7 @@ The rules are in [how-it-works.md](how-it-works.md#the-donors-tools).
 | `src/issue/find.ts` | `followedCopy`, which project's copy a claim goes to, for the issue page and `claim_issue` |
 | `src/donor/rules.ts` | The donor's own rules: blocked, the open-PR cap, the CLA, and the vouch file, for `suggest_issues` and `claim_issue` alike, and whether a claim's project still takes work, for `submit_work` and `open_pr` |
 | `src/donor/github.ts` | What the tools read from GitHub with the donor's token: the donor's reader, a project's code repo, and an issue with its linked PRs |
-| `src/donor/branches.ts` | `BranchReader`, the reads that check a pushed branch and its PR with the donor's token: the branch's head, the branch's repo and its fork parent, a comparison with its commits, a PR's head, and a PR's facts for `record_pr`. It has no write |
+| `src/donor/branches.ts` | `BranchReader`, the reads that check a pushed branch and its PR with the donor's token: the branch's head, the branch's repo and its fork parent, a comparison with its commits, a PR's head, and a PR's facts for `record_pr`. It has no write. `savedRepoNow` gives a saved repo's name after a rename, and the job in `src/sync/cleared.ts` uses it too |
 | `src/donor/work.ts` | The submitted work's rules as pure functions: workflow paths, the review reason, the branch name, the commit trailer check, the words of the PR, and whether a PR is the one a clearance allows |
 | `src/donor/vouch.ts` | The vouch file's format |
 | `src/donor/pick.ts` | Ranking against interests, and the random order with weight toward the top |
@@ -843,7 +843,8 @@ The rules are in [how-it-works.md](how-it-works.md#the-donors-tools).
   The fake lists every commit.
 - **Clearing and recording.** `open_pr` reads the branch's head, and
   `clear` saves the clearance with `setClearance`. `record_pr` reads the PR
-  with `BranchReader.pull`, checks it with `pullMismatch`, and records it
+  with `BranchReader.pull`, and with `savedRepoNow` the submit's repo when
+  the PR names another. It checks the PR with `pullMismatch`, and records it
   in the room with `openPr`, then in `prs` with `addPr`, in `recordPull`,
   which `src/sync/cleared.ts` uses too. None of them asks the submission's
   source, so older work submitted with files clears and records on the
@@ -3599,7 +3600,9 @@ and count the hour's reads in one place. The rules are in
   too. The two jobs on this cron make at most 200 calls to GitHub
   together. A PR the claims table mirrors from a room and the PRs table
   lacks is added to the PRs table first, with no read. The PR's base repo's default
-  branch comes with the listed PR, so the job reads nothing else. The
+  branch comes with the listed PR. Only when a listed PR's head repo has
+  another name than the submit saved does the job read more: the saved
+  repo, with `savedRepoNow`, for the name GitHub gives it now. The
   first PR that passes `pullMismatch` is recorded through `recordPull`, the
   same way `record_pr` records one, with GitHub's `created_at`. The list
   follows a rename, so each PR's base repo is the code repo by the name

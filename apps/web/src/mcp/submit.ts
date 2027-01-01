@@ -46,14 +46,14 @@ import {
   branchFor,
   hasTrailer,
   isWorkflowPath,
-  closingLine,
+  clearedClosingLine,
   prBody,
   pullMismatch,
   redacted,
   type ClearedPr,
   reviewReason,
 } from '../donor/work';
-import { BranchReader, branchUrls, commitUrl, type PullFacts } from '../donor/branches';
+import { BranchReader, branchUrls, commitUrl, savedRepoNow, type PullFacts } from '../donor/branches';
 import { issueRoom } from '../rooms/issue-room';
 import {
   answer,
@@ -610,6 +610,7 @@ export function clearedPrOf(
   codeRepo: string,
   defaultBranch: string,
 ): ClearedPr {
+  const closing = clearedClosingLine(clearance.body, claim.issue, codeRepo);
   return {
     codeRepo,
     defaultBranch,
@@ -617,9 +618,9 @@ export function clearedPrOf(
     branch: submission.branch,
     commit: clearance.commit,
     githubId: claim.githubId,
-    issue: claim.issue,
+    closing,
     disclosure: project.settings.disclosure,
-    description: project.settings.personWrittenDescription ? openingOf(clearance.body, closingLine(claim.issue, codeRepo)) : null,
+    description: project.settings.personWrittenDescription ? openingOf(clearance.body, closing) : null,
   };
 }
 
@@ -660,8 +661,11 @@ export async function recordPr(caller: Caller, input: ToolInput<'record_pr'>): P
   if (named === null) {
     return refuse(refusal('pr_mismatch', `${input.pr} isn't a link to a PR on GitHub, so nothing was recorded. Send the PR's link, like ${gitHubUrls().web}/owner/repo/pull/12.`));
   }
+  const reads = new BranchReader(await tokenOf(caller));
   if (claim.pr !== null) {
-    if (lower(claim.pr.repo) !== lower(named.repo) || claim.pr.number !== named.number) {
+    // The link and the recorded PR may name the repo from before and after a rename.
+    const sameRepo = async (a: string, b: string) => lower(await savedRepoNow(reads.reader, a, b)) === lower(await savedRepoNow(reads.reader, b, a));
+    if (claim.pr.number !== named.number || !(await sameRepo(claim.pr.repo, named.repo))) {
       return refuse(refusal('pr_already_opened', `Claim ${claim.id} already has its PR, ${claim.pr.url}.`));
     }
     // A record the PRs table missed, as when a call died after the room took it, is added now.
@@ -674,12 +678,12 @@ export async function recordPr(caller: Caller, input: ToolInput<'record_pr'>): P
   if (submission === null || submission.clearance === null) {
     return refuse(refusal('not_cleared', `Claim ${claim.id}'s work isn't cleared to open, so nothing was recorded. Submit the pushed branch with submit_work, then clear it with open_pr.`));
   }
-  const reads = new BranchReader(await tokenOf(caller));
   const facts = await codeRepo(reads, project);
   if (isRefusal(facts)) return refuse(facts);
   const pull = await reads.pull(named.repo, named.number);
   if (pull === null) return refuse(refusal('pr_mismatch', `GitHub shows no PR at ${input.pr}, so nothing was recorded.`));
-  const mismatch = pullMismatch(pull, clearedPrOf(claim, project, submission, submission.clearance, facts.name, facts.defaultBranch));
+  const repo = await savedRepoNow(reads.reader, submission.repo, pull.headRepo);
+  const mismatch = pullMismatch(pull, clearedPrOf(claim, project, { ...submission, repo }, submission.clearance, facts.name, facts.defaultBranch));
   if (mismatch !== null) return refuse(refusal('pr_mismatch', `${mismatch} Nothing was recorded.`));
   const recorded = await recordPull(claim, pull);
   return isRefusal(recorded) ? refuse(recorded) : result(recorded);
@@ -716,7 +720,12 @@ async function clearedToOpen(
   let own: PrRef | null = null;
   for (const pr of prs) {
     const from = await reads.pullHead(pr.repo, pr.number);
-    if (own === null && from?.ref === submission.branch && from.repo !== null && lower(from.repo) === lower(submission.repo)) own = pr;
+    const mine =
+      own === null &&
+      from?.ref === submission.branch &&
+      from.repo !== null &&
+      lower(from.repo) === lower(await savedRepoNow(reads.reader, submission.repo, from.repo));
+    if (mine) own = pr;
     else others.push(pr);
   }
   return { toOpen: own === null ? prToOpen(facts, submission, clearance.body) : null, prFromBranch: own, prs: others };

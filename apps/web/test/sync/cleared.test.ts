@@ -149,6 +149,27 @@ describe('the job that records cleared PRs', () => {
     expect(reads.every((c) => c.login === SERVICE_LOGIN)).toBe(true);
   });
 
+  test.each([
+    // The rate limit and the list, and for a fork with a new name, the fork.
+    [FORK, 3],
+    [APP, 2],
+  ])('it records a PR after %s is renamed, with %i calls to GitHub', async (repo, calls) => {
+    const { claim, branch, body } = await cleared();
+    const number = await openPr('priya', { head: `priya:${branch}`, body });
+    github.renameRepo(repo, `${repo}-next`);
+    const codeRepo = repo === APP ? `${APP}-next` : APP;
+
+    const before = github.calls.length;
+    const run = await runJob();
+
+    expect(run).toMatchObject({ checked: 1, recorded: 1, failed: 0, calls, stopped: null });
+    expect(await getPr(db, claim.id)).toMatchObject({
+      pr: { repo: codeRepo, number, url: `${github.webUrl}/${codeRepo}/pull/${String(number)}` },
+      state: 'open',
+    });
+    expect(github.calls.slice(before).every((c) => c.login === SERVICE_LOGIN)).toBe(true);
+  });
+
   test('it records a PR merged before it ran', async () => {
     const { claim, branch, body } = await cleared();
     const number = await openPr('priya', { head: `priya:${branch}`, body });
@@ -212,6 +233,19 @@ describe('the job that records cleared PRs', () => {
 
     expect(run).toMatchObject({ checked: 1, recorded: 1, failed: 1, stopped: null });
     expect(await getPr(db, fine.claim.id)).toMatchObject({ pr: prOf(number) });
+  });
+
+  test("a renamed fork GitHub can't find by its old name leaves its PR alone, and the claims after it are read", async () => {
+    const lost = await cleared();
+    await openPr('priya', { head: `priya:${lost.branch}`, body: lost.body });
+    await cleared();
+    github.renameRepo(FORK, `${FORK}-next`);
+    github.state.movedRepos = {};
+
+    const run = await runJob();
+
+    expect(run).toMatchObject({ checked: 2, recorded: 0, failed: 0, stopped: null });
+    expect(await getPr(db, lost.claim.id)).toBeNull();
   });
 
   test("a blocked donor's PR isn't recorded", async () => {

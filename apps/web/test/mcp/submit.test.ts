@@ -1660,6 +1660,81 @@ describe('clearing work, and recording its PR', () => {
     expect(await getPr(env.DB, claimId)).toBeNull();
   });
 
+  test.each([
+    ["the donor's fork", FORK, FORK],
+    ['the code repo', APP, FORK],
+    ['the code repo, with the branch in it,', APP, APP],
+  ])("once %s is renamed, my_work names the donor's PR as theirs, and record_pr records it, once", async (_, repo, from) => {
+    await project(APP, automatic);
+    const issue = await tagged(APP);
+    if (from === APP) repoState(APP).collaborators.priya = 'write';
+    const priya = await donor('priya');
+    const { claimId } = await claim(priya, issue);
+    const submitted = await submit(priya, claimId, { 'a.txt': 'a\n' });
+    const number = await openAs('priya', submitted.structuredContent?.toOpen as ToOpen);
+    github.renameRepo(repo, `${repo}-next`);
+    const codeRepo = repo === APP ? `${APP}-next` : APP;
+
+    const listed = await call(priya, 'my_work');
+    const recorded = await call(priya, 'record_pr', { claimId, pr: prUrl(number) });
+    const again = await call(priya, 'record_pr', { claimId, pr: prUrl(number) });
+    const another = await call(priya, 'record_pr', { claimId, pr: prUrl(number, TOOLS) });
+
+    expect(submitted.structuredContent).toMatchObject({ branch: { repo: from } });
+    const [item] = listed.structuredContent?.readyToOpen as Record<string, unknown>[];
+    expect(item).toMatchObject({ claimId, toOpen: null, prOnIssue: null, prFromBranch: { number } });
+    expect(recorded.structuredContent, textOf(recorded)).toMatchObject({ state: 'pr_opened', pr: prOf(codeRepo, number) });
+    expect(again.structuredContent, textOf(again)).toMatchObject({ state: 'pr_opened', pr: prOf(codeRepo, number) });
+    expect(refusalOf(another)).toBe('pr_already_opened');
+    expect(await getPr(env.DB, claimId)).toMatchObject({ pr: prOf(codeRepo, number), state: 'open' });
+  });
+
+  test("after the project's repo is renamed, a PR still needs the description the donor wrote, and may say more after it", async () => {
+    const { priya, claimId, issue } = await pushed({ ...automatic, personWrittenDescription: true });
+    const words = 'I kept the slash because /docs/ and /docs are different pages here.';
+    const toOpen = (await call(priya, 'open_pr', { claimId, description: words })).structuredContent?.toOpen as ToOpen;
+    const closing = `Closes #${String(numberOf(issue))}`;
+    const number = await openAs('priya', toOpen, { body: toOpen.body.replace(words, 'Keeps the slash.') });
+    github.renameRepo(APP, `${APP}-next`);
+    const record = repoState(`${APP}-next`).issues[String(number)];
+    if (!record) throw new Error('no PR');
+
+    const unwritten = await call(priya, 'record_pr', { claimId, pr: prUrl(number) });
+    record.body = toOpen.body.replace(closing, `I tried it on my phone too.\n\n${closing}`);
+    const recorded = await call(priya, 'record_pr', { claimId, pr: prUrl(number) });
+
+    expect(refusalOf(unwritten)).toBe('pr_mismatch');
+    expect(textOf(unwritten)).toContain('lacks the description the donor wrote');
+    expect(recorded.structuredContent, textOf(recorded)).toMatchObject({ state: 'pr_opened' });
+  });
+
+  test("after the donor's fork is renamed, record_pr still refuses a PR from another fork, and names the branch's repo as it is now", async () => {
+    const { priya, claimId, name, head, submitted } = await pushed();
+    const other = await pushTarget('lena', APP);
+    repoState(other).branches[name] = head;
+    const number = await openAs('priya', submitted.structuredContent?.toOpen as ToOpen, { head: `lena:${name}` });
+    github.renameRepo(FORK, `${FORK}-next`);
+
+    const refused = await call(priya, 'record_pr', { claimId, pr: prUrl(number) });
+
+    expect(refusalOf(refused)).toBe('pr_mismatch');
+    expect(textOf(refused)).toContain(`comes from ${other}:${name}, and the claim's branch is ${FORK}-next:${name}.`);
+    expect(await getPr(env.DB, claimId)).toBeNull();
+  });
+
+  test("a PR from a renamed fork isn't recorded once another repo has the fork's old name", async () => {
+    const { priya, claimId, submitted } = await pushed();
+    const number = await openAs('priya', submitted.structuredContent?.toOpen as ToOpen);
+    github.renameRepo(FORK, `${FORK}-next`);
+    github.renameRepo(await pushTarget('lena', APP), FORK);
+
+    const refused = await call(priya, 'record_pr', { claimId, pr: prUrl(number) });
+
+    expect(refusalOf(refused)).toBe('pr_mismatch');
+    expect(textOf(refused)).toContain(`comes from ${FORK}-next:`);
+    expect(await getPr(env.DB, claimId)).toBeNull();
+  });
+
   test('a refused PR records once it is fixed on GitHub', async () => {
     const { priya, claimId, submitted } = await pushed();
     const toOpen = submitted.structuredContent?.toOpen as ToOpen;
