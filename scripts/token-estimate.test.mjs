@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdtemp, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -20,9 +20,9 @@ const plugin = JSON.parse(readFileSync(path.join(root, 'plugins/goodfirsttoken/.
 const serverKey = Object.keys(plugin.mcpServers)[0];
 const SUBMIT_TOOL = `mcp__plugin_${plugin.name}_${serverKey}__submit_work`;
 
-function runHook(stdin) {
+function runHook(stdin, file = hook) {
   return new Promise((resolve) => {
-    const child = execFile(process.execPath, [hook], { encoding: 'utf8' }, (error, stdout, stderr) => {
+    const child = execFile(process.execPath, [file], { encoding: 'utf8' }, (error, stdout, stderr) => {
       resolve({ code: error ? error.code : 0, stdout, stderr });
     });
     child.stdin.end(stdin);
@@ -57,8 +57,8 @@ async function firstLines(count) {
   return file;
 }
 
-async function estimateFor(call) {
-  const { code, stdout } = await runHook(JSON.stringify(call));
+async function estimateFor(call, file) {
+  const { code, stdout } = await runHook(JSON.stringify(call), file);
   assert.equal(code, 0);
   return JSON.parse(stdout).hookSpecificOutput.updatedInput.tokenEstimate;
 }
@@ -66,6 +66,14 @@ async function estimateFor(call) {
 test('a submit carries the tokens spent since the last submit the server took, and a refused submit or another claim starts no count', async () => {
   // After the first submit's answer: 10 for claiming c_sample10, 2,050 for the refused submit, 2,250 for this one.
   assert.equal(await estimateFor(submitCall(sample)), 4310);
+});
+
+test('a submit carries the estimate when the plugin folder is reached through a symlink', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'token-estimate-'));
+  const linkedPlugin = path.join(dir, 'goodfirsttoken');
+  await symlink(pluginDir, linkedPlugin, 'junction');
+
+  assert.equal(await estimateFor(submitCall(sample), path.join(linkedPlugin, 'hooks/token-estimate.mjs')), 4310);
 });
 
 test("a claim's first submit counts from the claim_issue answer that names the claim, and a message split over lines counts once", async () => {
