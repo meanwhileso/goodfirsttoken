@@ -3,10 +3,10 @@ import type { Page } from '@playwright/test';
 import { ADMIN, connectAgent, MAINTAINER, runAddress } from '../scripts/skill-run';
 import { expect, test } from './fixtures';
 import { SITE } from './hosts';
+import { signInFromOwnAddress } from './sign-in-address';
 
 const path = '/maintainers/add';
 const listing = 'sample-owner/sample-bundler';
-const address = runAddress();
 const fixtures = `${LOCAL_WEB_URL}/_fake/registration`;
 let prefix: string;
 
@@ -21,16 +21,8 @@ test.afterAll(async ({ request }) => {
   if (prefix) expect((await request.delete(fixtures, { data: prefix })).ok()).toBe(true);
 });
 
-// Give this file its own address for the sign-in limit, as me.spec.ts does.
-test.beforeEach(async ({ page }) => {
-  await page.route(`${SITE}/auth/sign-in`, (route) =>
-    route.continue({ headers: { ...route.request().headers(), 'cf-connecting-ip': address } }),
-  );
-});
-
 async function signIn(page: Page) {
-  await page.getByRole('button', { name: 'Sign in with GitHub to continue' }).click();
-  await page.getByRole('button', { name: `@${MAINTAINER}`, exact: true }).click();
+  await signInFromOwnAddress(page, 'Sign in with GitHub to continue', MAINTAINER);
   await page.waitForURL((url) => url.pathname === path);
 }
 

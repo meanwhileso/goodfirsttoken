@@ -4,11 +4,11 @@ import type { Page } from '@playwright/test';
 import { ADMIN, connectAgent, MAINTAINER, runAddress } from '../scripts/skill-run';
 import { expect, test } from './fixtures';
 import { SITE } from './hosts';
+import { signInFromOwnAddress } from './sign-in-address';
 
 // A project's settings page, against the GitHub fake. The repos are this
 // run's own registration fixtures, so nothing here changes a sample project.
 
-const address = runAddress();
 const fixtures = `${LOCAL_WEB_URL}/_fake/registration`;
 const REASON = 'Please add notes for agents.';
 let prefix: string;
@@ -62,21 +62,13 @@ test.afterAll(async ({ request }) => {
   if (prefix) expect((await request.delete(fixtures, { data: prefix })).ok()).toBe(true);
 });
 
-// Give this file its own address for the sign-in limit, as me.spec.ts does.
-test.beforeEach(async ({ page }) => {
-  await page.route(`${SITE}/auth/sign-in`, (route) =>
-    route.continue({ headers: { ...route.request().headers(), 'cf-connecting-ip': address } }),
-  );
-});
-
 const settingsOf = (repo: string) => `/${repo}/settings`;
 
 /** Opens the page signed out, and signs in from it, which comes back to it. */
 async function open(page: Page, repo: string) {
   await page.goto(settingsOf(repo));
   await expect(page.getByText(`Sign in with GitHub to manage ${repo}.`)).toBeVisible();
-  await page.getByRole('button', { name: 'Sign in with GitHub', exact: true }).click();
-  await page.getByRole('button', { name: `@${MAINTAINER}`, exact: true }).click();
+  await signInFromOwnAddress(page, 'Sign in with GitHub', MAINTAINER);
   await page.waitForURL((url) => url.pathname === settingsOf(repo));
 }
 
