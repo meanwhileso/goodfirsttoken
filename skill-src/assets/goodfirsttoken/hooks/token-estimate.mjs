@@ -24,7 +24,7 @@
 // Each assistant message counts once, however many transcript lines it
 // spans: its input, cache write, cache read, and output tokens. Subagents
 // keep transcripts of their own, which the hook doesn't read.
-import { createReadStream } from 'node:fs';
+import { createReadStream, realpathSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
@@ -148,4 +148,6 @@ async function main() {
   process.exitCode = 0;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) void main();
+// Compare real paths: when ~/.claude is a symlink the paths differ, and the hook would silently not run.
+const realPath = (file) => { try { return realpathSync(file); } catch { return file; } };
+if (process.argv[1] && realPath(fileURLToPath(import.meta.url)) === realPath(process.argv[1])) void main();
